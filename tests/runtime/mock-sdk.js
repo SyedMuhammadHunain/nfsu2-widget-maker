@@ -2,7 +2,7 @@
 (function () {
   var listeners = {};
   var cache = {};
-  var settings = { pos: 'custom', size: 'custom' };
+  var settings = { size: 'placed' };
   function emit(ev, data) {
     if (ev === 'layout') cache[ev] = data;
     (listeners[ev] || []).forEach(function (fn) { fn(data); });

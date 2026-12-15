@@ -1,9 +1,10 @@
 import { removeBackground } from './background';
-import { makeWidgetId, slugify } from './ids';
+import { strToU8 } from 'fflate';
+import { makeWidgetId, shortHash, slugify } from './ids';
 import { DEFAULT_PLACE, clampPlace, type Place } from './placement';
 import { composeSheet, FRAME_MAX_H, FRAME_MAX_W, scaleImage, thinFrames } from './sheet';
 import type { Frame, RGBAImage } from './types';
-import { checkHtmlLimit, checkLimits, makeSingleHtml, makeWidgetFiles, makeZip, LIMITS, type FileMap, type SpriteMeta } from './widget/bundle';
+import { checkHtmlLimit, checkLimits, makeSingleHtml, makeWidgetFiles, makeZip, LIMITS, type FileMap, type SpriteMeta, type StickerInput } from './widget/bundle';
 
 /** Downscale one image to fit the widget frame box (never upscale). */
 export function fitToFrame(img: RGBAImage): RGBAImage {
@@ -34,13 +35,18 @@ export function nameFromFile(filename: string): string {
 /** The expensive part (sheet + PNG), done once per image. */
 export interface PreparedSticker { id: string; name: string; slug: string; meta: SpriteMeta; sheetPng: Uint8Array }
 
-export interface BuiltWidget extends PreparedSticker {
+export interface BuiltWidget {
+  id: string;
+  name: string;
+  slug: string;
   files: FileMap;
   zip: Uint8Array;
   limits: ReturnType<typeof checkLimits>;
-  /** Built on demand (it embeds the whole sheet as base64). */
+  /** Built on demand (it embeds every sheet as base64). */
   html: () => { text: string; limit: ReturnType<typeof checkHtmlLimit> };
 }
+
+export interface PlacedSticker { sticker: PreparedSticker; place: Place }
 
 export async function prepareSticker(o: {
   frames: Frame[];
@@ -58,26 +64,36 @@ export async function prepareSticker(o: {
   };
 }
 
-/** The cheap part, redone whenever the place changes. */
-export function packageWidget(p: PreparedSticker, place: Place = DEFAULT_PLACE): BuiltWidget {
-  const meta: SpriteMeta = { ...p.meta, place: clampPlace(place, p.meta.frameW / p.meta.frameH) };
-  const files = makeWidgetFiles({ id: p.id, name: p.name, sheetPng: p.sheetPng, meta });
+/** The cheap part, redone whenever a place changes: one widget holding every sticker. */
+export function packageWidget(items: PlacedSticker[]): BuiltWidget {
+  if (items.length === 0) throw new Error('No stickers to package.');
+  const first = items[0].sticker;
+  const many = items.length > 1;
+  const id = many
+    ? `maker.${first.slug.slice(0, 32).replace(/-+$/, '')}-plus-${items.length - 1}-${shortHash(strToU8(items.map((i) => i.sticker.id).join('|')))}`
+    : first.id;
+  const name = many ? `${first.name.slice(0, 48)} + ${items.length - 1} more` : first.name;
+  const stickers: StickerInput[] = items.map(({ sticker, place }) => ({
+    sheetPng: sticker.sheetPng,
+    meta: { ...sticker.meta, place: clampPlace(place, sticker.meta.frameW / sticker.meta.frameH) },
+  }));
+  const files = makeWidgetFiles({ id, name, stickers });
   const zip = makeZip(files);
   const limits = checkLimits(files);
   let html: { text: string; limit: ReturnType<typeof checkHtmlLimit> } | null = null;
   return {
-    ...p, meta, files, zip,
+    id, name, slug: many ? `${first.slug}-plus-${items.length - 1}` : first.slug, files, zip,
+    limits: limits.ok && zip.byteLength > LIMITS.bundleBytes ? { ok: false, reason: 'The widget zip is over 8 MB.' } : limits,
     html: () => {
       if (!html) {
-        const text = makeSingleHtml({ id: p.id, name: p.name, sheetPng: p.sheetPng, meta });
+        const text = makeSingleHtml({ id, name, stickers });
         html = { text, limit: checkHtmlLimit(text) };
       }
       return html;
     },
-    limits: limits.ok && zip.byteLength > LIMITS.bundleBytes ? { ok: false, reason: 'The widget zip is over 8 MB.' } : limits,
   };
 }
 
 export async function buildWidget(o: Parameters<typeof prepareSticker>[0] & { place?: Place }): Promise<BuiltWidget> {
-  return packageWidget(await prepareSticker(o), o.place);
+  return packageWidget([{ sticker: await prepareSticker(o), place: o.place ?? DEFAULT_PLACE }]);
 }

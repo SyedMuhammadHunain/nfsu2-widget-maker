@@ -41,11 +41,12 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
      transparent.
 4. **Download:** two buttons appear.
    - **".zip"** contains `widget.json`, `index.html`, `main.js`, `style.css`,
-     `assets/sheet.png` and `assets/sprite.json`.
+     `assets/sheet-1.png … sheet-N.png` (one per sticker) and
+     `assets/sprite.json` (`{ stickers: [...] }`). See §11.
    - **".html"** is one self-contained file.
      - The manifest is a `<script type="application/json" id="nfsu2-widget">`
        tag, as in `speed-hud.html`.
-     - The sheet is embedded as a `data:` URL.
+     - Every sheet is embedded as a `data:` URL.
      - The button is disabled, with the reason shown, if the file would exceed
        4 MB.
 5. **Fits the limits:**
@@ -60,11 +61,11 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
    - It is hidden outside the world and in menus or pause:
      `c.car && c.state.world && !c.state.menu`.
    - In-game settings:
-     - `pos`: "Where I placed it on the website" (default), right above
-       speedometer, left above minimap, top-left, top-centre, top-right,
-       bottom-left or bottom-right.
-     - `size`: "Size I chose on the website" (default), S, M or L.
-   - Hotkey: Alt+J toggles it.
+     - `size`: "As placed on the website" (default), Smaller (75%) or
+       Bigger (125%), each sticker scaled around its own centre.
+     - The position presets were removed in §11: positions are set on the
+       website.
+   - Hotkey: Alt+J toggles all its stickers.
    - Feeds: `["car"]` only. No audio, no music, no fetch and no external URLs.
 7. **Unique ids:** each generated widget gets the id
    `maker.<slug-of-filename>-<6 hex of image hash>`.
@@ -87,6 +88,11 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
      The in-game defaults use it.
    - Re-making the same image with a new place updates the same widget, because
      the `custom` setting value stays and the assets change.
+11. **Several stickers in one widget (added 2026-12-15, from
+   `SPEC-multi-sticker.md`):** the player can pick up to 8 files at once or one
+   by one. They show in a queue under the drop area and all together on the
+   game screen. Each sticker keeps its own place, size and transparent setting.
+   The download is one widget holding them all.
 10. **One-line footer:** "Use art you're allowed to use. Don't share zips that
    contain other people's art without their permission."
 
@@ -180,7 +186,8 @@ export function thinFrames(frames: Frame[], max = 40): Frame[] {
   `window.nfsu2Widget` (the same approach as the Idol Player harness). It checks:
   - frames advance with per-frame delays;
   - the widget is hidden in menus;
-  - the `pos` and `size` settings move and resize it;
+  - several stickers play with their own delays and land at their own places;
+  - the `size` setting scales them;
   - the toggle hotkey works;
   - there are no console errors.
 - **E2E test (headless Chrome via CDP, like the Idol Player checks):**
@@ -238,7 +245,6 @@ export function thinFrames(frames: Frame[], max = 40): Frame[] {
 - Tolerance slider and click-to-remove-colour: the user wants only the checkbox
   in V1. V2.
 - Music-reactive dancing (it already exists in Idol Player): V2 option.
-- Several stickers in one widget: V2.
 - Video input (MP4/WebM), a gallery or sharing, accounts, an Urdu UI: later.
 
 ## Decisions (resolved 2026-12-15)

@@ -11,15 +11,6 @@ export interface Manifest {
   settings: SettingDef[]; hotkeys: HotkeyDef[];
 }
 
-export const POSITIONS: SettingOption[] = [
-  { value: 'right-mid', label: 'Right, above speedometer' },
-  { value: 'left-mid', label: 'Left, above minimap' },
-  { value: 'top-left', label: 'Top left' },
-  { value: 'top-center', label: 'Top centre' },
-  { value: 'top-right', label: 'Top right' },
-  { value: 'bottom-left', label: 'Bottom left' },
-  { value: 'bottom-right', label: 'Bottom right' },
-];
 
 export const MANIFEST_VERSION = '1.0.0';
 
@@ -30,7 +21,7 @@ export function makeManifest({ id, name }: { id: string; name: string }): Manife
     name: (name.trim() || 'Sticker').slice(0, 64),
     version: MANIFEST_VERSION,
     author: 'NFSU2 Sticker Widget Maker',
-    description: 'An animated sticker on your HUD. Change its position and size in the widget settings.',
+    description: 'Animated stickers on your HUD, placed on the NFSU2 Sticker Widget Maker. Alt+J shows or hides them.',
     games: ['ug2'],
     layer: 'overlay',
     entry: 'index.html',
@@ -40,16 +31,11 @@ export function makeManifest({ id, name }: { id: string; name: string }): Manife
     capabilities: [],
     settings: [
       {
-        key: 'pos', label: 'Position', type: 'select', default: 'custom',
-        options: [{ value: 'custom', label: 'Where I placed it on the website' }, ...POSITIONS],
-      },
-      {
-        key: 'size', label: 'Size', type: 'select', default: 'custom',
+        key: 'size', label: 'Size', type: 'select', default: 'placed',
         options: [
-          { value: 'custom', label: 'Size I chose on the website' },
-          { value: 's', label: 'Small' },
-          { value: 'm', label: 'Medium' },
-          { value: 'l', label: 'Large' },
+          { value: 'placed', label: 'As placed on the website' },
+          { value: 'smaller', label: 'Smaller (75%)' },
+          { value: 'bigger', label: 'Bigger (125%)' },
         ],
       },
     ],

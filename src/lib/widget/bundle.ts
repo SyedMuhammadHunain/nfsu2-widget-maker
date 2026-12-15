@@ -8,18 +8,24 @@ import type { Place } from '../placement';
 
 export interface SpriteMeta { cols: number; rows: number; frameW: number; frameH: number; delays: number[]; place?: Place }
 export type FileMap = Record<string, Uint8Array>;
+/** One sticker going into a widget: its sheet and its meta (with the place the player set). */
+export interface StickerInput { sheetPng: Uint8Array; meta: SpriteMeta }
+interface WidgetInput { id: string; name: string; stickers: StickerInput[] }
+
+const sheetName = (i: number) => `sheet-${i + 1}.png`;
 
 export const LIMITS = { fileBytes: 4 * 1024 * 1024, bundleBytes: 8 * 1024 * 1024, files: 64 };
 
-export function makeWidgetFiles(o: { id: string; name: string; sheetPng: Uint8Array; meta: SpriteMeta }): FileMap {
-  return {
+export function makeWidgetFiles(o: WidgetInput): FileMap {
+  const files: FileMap = {
     'widget.json': strToU8(JSON.stringify(makeManifest({ id: o.id, name: o.name }), null, 2)),
     'index.html': strToU8(runtimeHtml),
     'main.js': strToU8(runtimeJs),
     'style.css': strToU8(runtimeCss),
-    'assets/sprite.json': strToU8(JSON.stringify(o.meta)),
-    'assets/sheet.png': o.sheetPng,
+    'assets/sprite.json': strToU8(JSON.stringify({ stickers: o.stickers.map((s, i) => ({ sheet: sheetName(i), ...s.meta })) })),
   };
+  o.stickers.forEach((s, i) => { files[`assets/${sheetName(i)}`] = s.sheetPng; });
+  return files;
 }
 
 export function makeZip(files: FileMap): Uint8Array {
@@ -57,17 +63,17 @@ function toBase64(bytes: Uint8Array): string {
 const scriptJson = (v: unknown, indent?: number) => JSON.stringify(v, null, indent).replace(/</g, '\\u003c');
 
 /** One self-contained .html widget: manifest tag, inline CSS/JS, sheet as a data: URL. */
-export function makeSingleHtml(o: { id: string; name: string; sheetPng: Uint8Array; meta: SpriteMeta }): string {
+export function makeSingleHtml(o: WidgetInput): string {
   const { entry: _entry, ...manifest } = makeManifest({ id: o.id, name: o.name }); // entry is zip-only
   void _entry;
-  const sticker = { meta: o.meta, url: `data:image/png;base64,${toBase64(o.sheetPng)}` };
+  const data = { stickers: o.stickers.map((s) => ({ ...s.meta, url: `data:image/png;base64,${toBase64(s.sheetPng)}` })) };
   return [
     '<!doctype html>',
     '<meta charset="utf-8">',
     `<script type="application/json" id="nfsu2-widget">\n${scriptJson(manifest, 2)}\n</script>`,
     `<style>\n${runtimeCss}</style>`,
-    '<div id="sticker" hidden></div>',
-    `<script>window.__STICKER__ = ${scriptJson(sticker)};</script>`,
+    '<div id="stickers" hidden></div>',
+    `<script>window.__STICKERS__ = ${scriptJson(data)};</script>`,
     `<script id="runtime">\n${runtimeJs}</script>`,
     '',
   ].join('\n');

@@ -1,101 +1,203 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_TITLE } from './constants';
 import { DropZone } from './components/DropZone';
 import { EmptyStage, Placement } from './components/Placement';
+import { Queue } from './components/Queue';
 import { DownloadButtons } from './components/DownloadButtons';
 import { decodeFile } from './lib/decode';
 import { fitToWork, packageWidget, prepareSticker, processFrames, type PreparedSticker } from './lib/pipeline';
-import { DEFAULT_PLACE, clampPlace, type Place } from './lib/placement';
+import { clampPlace, MAX_STICKERS, startPlace, type Place } from './lib/placement';
 import { MAX_FRAMES } from './lib/sheet';
 import { encodePngInBrowser, nextPaint } from './lib/browser';
 import type { Frame } from './lib/types';
 
-type State =
-  | { kind: 'idle' }
-  | { kind: 'busy'; filename: string }
-  | { kind: 'ready'; file: File; source: Frame[]; frames: Frame[]; sticker: PreparedSticker }
-  | { kind: 'error'; message: string };
+interface Item {
+  key: number;
+  file: File;
+  source: Frame[];
+  frames: Frame[];
+  sticker: PreparedSticker;
+  place: Place;
+  transparent: boolean;
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong reading that file.');
+const aspectOf = (s: PreparedSticker) => s.meta.frameW / s.meta.frameH;
+const pack = (items: Item[]) => packageWidget(items.map((i) => ({ sticker: i.sticker, place: i.place })));
+
+async function makeSticker(file: File, source: Frame[], transparent: boolean) {
+  const frames = processFrames(source, { transparent });
+  const sourceBytes = new Uint8Array(await file.arrayBuffer());
+  const sticker = await prepareSticker({ frames, filename: file.name, sourceBytes, encodePng: encodePngInBrowser });
+  return { frames, sticker };
+}
+
+/** The value, but only after it has stopped changing for `ms`. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
 
 export default function App() {
-  const [state, setState] = useState<State>({ kind: 'idle' });
-  const [place, setPlace] = useState<Place>(DEFAULT_PLACE);
-  const widget = useMemo(() => (state.kind === 'ready' ? packageWidget(state.sticker, place) : null), [state, place]);
+  const [items, setItems] = useState<Item[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [transparentDefault, setTransparentDefault] = useState(false);
 
-  const [transparent, setTransparent] = useState(false);
+  // the latest list for handlers and queued jobs; every change goes through commit()
+  const itemsRef = useRef<Item[]>([]);
+  const commit = (list: Item[]) => { itemsRef.current = list; setItems(list); };
+  // the checkbox value new files get
+  const transparentRef = useRef(false);
+  const nextKey = useRef(1);
+  const work = useRef<Promise<void>>(Promise.resolve());
+  /** Runs jobs one after another so files and checkbox changes never race. */
+  const enqueue = (job: () => Promise<void>) => { work.current = work.current.then(job, job); };
 
-  async function build(file: File, source: Frame[], removeBg: boolean) {
-    setState({ kind: 'busy', filename: file.name });
-    await nextPaint();
-    try {
-      const frames = processFrames(source, { transparent: removeBg });
-      const sourceBytes = new Uint8Array(await file.arrayBuffer());
-      const sticker = await prepareSticker({ frames, filename: file.name, sourceBytes, encodePng: encodePngInBrowser });
-      setPlace((p) => clampPlace(p, sticker.meta.frameW / sticker.meta.frameH));
-      setState({ kind: 'ready', file, source, frames, sticker });
-    } catch (e) {
-      setState({ kind: 'error', message: e instanceof Error ? e.message : 'Something went wrong reading that file.' });
-    }
-  }
+  const current = items.find((i) => i.key === selected) ?? null;
+  const transparent = current ? current.transparent : transparentDefault;
 
-  async function handleFile(file: File) {
-    setState({ kind: 'busy', filename: file.name });
-    await nextPaint();
-    try {
-      const source = await decodeFile(file, { maxFrames: MAX_FRAMES, map: fitToWork });
-      await build(file, source, transparent);
-    } catch (e) {
-      setState({ kind: 'error', message: e instanceof Error ? e.message : 'Something went wrong reading that file.' });
-    }
+  // Packaging every sticker on every drag step is heavy; sizes and limits follow once it settles.
+  const settled = useSettled(items, 150);
+  const widget = useMemo(() => (settled.length ? pack(settled) : null), [settled]);
+  const fresh = useCallback(() => pack(itemsRef.current), []);
+
+  function handleFiles(files: File[]) {
+    setErrors([]);
+    enqueue(async () => {
+      const room = MAX_STICKERS - itemsRef.current.length;
+      const take = files.slice(0, Math.max(0, room));
+      const skipped = files.slice(take.length);
+      const errs: string[] = [];
+      if (skipped.length) {
+        errs.push(`One widget holds up to ${MAX_STICKERS} stickers, so ${skipped.length === 1 ? `${skipped[0].name} was` : `${skipped.length} files were`} left out.`);
+      }
+      const removeBg = transparentRef.current;
+      for (const file of take) {
+        setBusy(file.name);
+        await nextPaint();
+        try {
+          const source = await decodeFile(file, { maxFrames: MAX_FRAMES, map: fitToWork });
+          const { frames, sticker } = await makeSticker(file, source, removeBg);
+          const key = nextKey.current++;
+          const n = itemsRef.current.length;
+          const item: Item = { key, file, source, frames, sticker, transparent: removeBg, place: startPlace(n, aspectOf(sticker)) };
+          commit([...itemsRef.current, item]);
+          setSelected(key);
+        } catch (e) {
+          errs.push(take.length + skipped.length > 1 ? `${file.name}: ${message(e)}` : message(e));
+        }
+      }
+      setBusy(null);
+      setErrors(errs);
+    });
   }
 
   function toggleTransparent(on: boolean) {
-    setTransparent(on);
-    if (state.kind === 'ready') void build(state.file, state.source, on);
+    setTransparentDefault(on);
+    transparentRef.current = on;
+    const target = current;
+    if (!target) return;
+    commit(itemsRef.current.map((i) => (i.key === target.key ? { ...i, transparent: on } : i)));
+    enqueue(async () => {
+      setBusy(target.file.name);
+      await nextPaint();
+      try {
+        const { frames, sticker } = await makeSticker(target.file, target.source, on);
+        commit(itemsRef.current.map((i) => (i.key === target.key
+          ? { ...i, frames, sticker, transparent: on, place: clampPlace(i.place, aspectOf(sticker)) }
+          : i)));
+      } catch (e) {
+        setErrors([message(e)]);
+      }
+      setBusy(null);
+    });
   }
 
-  const frameCount = widget ? widget.meta.delays.length : 0;
+  function select(key: number) {
+    setSelected(key);
+    const item = itemsRef.current.find((i) => i.key === key);
+    if (item) { setTransparentDefault(item.transparent); transparentRef.current = item.transparent; }
+  }
+
+  function remove(key: number) {
+    const list = itemsRef.current.filter((i) => i.key !== key);
+    commit(list);
+    if (selected === key) setSelected(list.length ? list[list.length - 1].key : null);
+  }
+
+  function move(key: number, place: Place) {
+    commit(itemsRef.current.map((i) => (i.key === key ? { ...i, place } : i)));
+  }
+
+  const count = items.length;
 
   return (
     <div className="app">
       <header className="topbar">
         <h1>{APP_TITLE}</h1>
-        <p className="lead">Drop a sticker or GIF and get a widget for Underground 2 Revived. It plays at its own speed on your HUD.</p>
+        <p className="lead">Drop stickers or GIFs and get one widget for Underground 2 Revived. Each plays at its own speed on your HUD.</p>
       </header>
 
       <main className="workspace">
-        <section className="panel" aria-label="Your sticker">
-          <DropZone onFile={handleFile} compact={state.kind === 'ready'} />
+        <section className="panel" aria-label="Your stickers">
+          <DropZone onFiles={handleFiles} compact={count > 0} />
+
+          {count > 0 && (
+            <Queue
+              entries={items.map((i) => ({ key: i.key, name: i.sticker.name, frames: i.frames, frameCount: i.sticker.meta.delays.length }))}
+              selected={selected}
+              onSelect={select}
+              onRemove={remove}
+            />
+          )}
 
           <label className="check">
             <input
               type="checkbox"
               data-testid="transparent"
               checked={transparent}
-              disabled={state.kind === 'busy'}
+              disabled={busy !== null}
               onChange={(e) => toggleTransparent(e.target.checked)}
             />
             <span className="check-text">
               Make background transparent
-              <span className="soon">removes the plain background around the edges</span>
+              <span className="soon">
+                {current ? `for ${current.sticker.name}; ` : ''}removes the plain background around the edges
+              </span>
             </span>
           </label>
 
-          {state.kind === 'busy' && <p className="status" role="status">Working on {state.filename}…</p>}
-          {state.kind === 'error' && <p className="error" role="alert">{state.message}</p>}
-          {state.kind === 'ready' && widget && (
+          {busy !== null && <p className="status" role="status">Working on {busy}…</p>}
+          {errors.length > 0 && (
+            <div className="error" role="alert">
+              {errors.map((e, i) => <p key={i}>{e}</p>)}
+            </div>
+          )}
+          {widget && count > 0 && (
             <>
               <p className="meta" data-testid="meta">
-                <span className="meta-name">{widget.name}</span>, {frameCount} frame{frameCount === 1 ? '' : 's'}
+                <span className="meta-name">{widget.name}</span>, {count} sticker{count === 1 ? '' : 's'} of {MAX_STICKERS} in one widget
               </p>
-              <DownloadButtons widget={widget} />
+              <DownloadButtons widget={widget} fresh={fresh} count={count} />
             </>
           )}
         </section>
 
-        <section className="stage" aria-label="Where it appears in game">
-          {state.kind === 'ready'
-            ? <Placement frames={state.frames} place={place} onChange={setPlace} />
-            : <EmptyStage busy={state.kind === 'busy'} />}
+        <section className="stage" aria-label="Where they appear in game">
+          {count > 0
+            ? <Placement
+                stickers={items.map((i) => ({ key: i.key, name: i.sticker.name, frames: i.frames, place: i.place }))}
+                selected={selected}
+                onSelect={select}
+                onChange={move}
+              />
+            : <EmptyStage busy={busy !== null} />}
         </section>
       </main>
 

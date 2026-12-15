@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampPlace, DEFAULT_PLACE, nudge, SIZE_MAX, SIZE_MIN, stickerWidthFrac } from '../../src/lib/placement';
+import { clampPlace, DEFAULT_PLACE, MAX_STICKERS, nudge, SIZE_MAX, SIZE_MIN, startPlace, stickerWidthFrac } from '../../src/lib/placement';
 
 const SCREEN = 16 / 9;
 
@@ -39,5 +39,24 @@ describe('nudge', () => {
     expect(nudge(p, 'ArrowLeft', false, 1, SCREEN).x).toBeCloseTo(0.49);
     expect(nudge(p, 'ArrowDown', true, 1, SCREEN).y).toBeCloseTo(0.55);
     expect(nudge({ x: 0.5, y: 0.1, h: 0.2 }, 'ArrowUp', true, 1, SCREEN).y).toBeCloseTo(0.1);
+  });
+});
+
+describe('startPlace', () => {
+  it('puts the first sticker at the default place', () => {
+    expect(startPlace(0, 1)).toEqual(clampPlace(DEFAULT_PLACE, 1));
+  });
+  it('gives every sticker up to the cap its own spot, fully on screen', () => {
+    for (const aspect of [0.5, 1, 2]) {
+      const places = Array.from({ length: MAX_STICKERS }, (_, n) => startPlace(n, aspect));
+      const keys = new Set(places.map((p) => `${p.x},${p.y}`));
+      expect(keys.size).toBe(MAX_STICKERS);
+      for (const p of places) expect(clampPlace(p, aspect)).toEqual(p);
+    }
+  });
+  it('steps left by the sticker width so neighbours do not overlap', () => {
+    const a = startPlace(0, 1), b = startPlace(1, 1);
+    expect(a.x - b.x).toBeGreaterThanOrEqual(stickerWidthFrac(a.h, 1) - 1e-4);
+    expect(b.y).toBe(a.y);
   });
 });

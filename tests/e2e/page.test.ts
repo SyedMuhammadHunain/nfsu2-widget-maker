@@ -16,11 +16,11 @@ let server: Server | undefined;
 let page: Page;
 let downloads: string;
 
-async function pick(file: string) {
-  const path = file.startsWith('/') ? file : join(FIX, file);
+async function pick(...files: string[]) {
+  const paths = files.map((f) => (f.startsWith('/') ? f : join(FIX, f)));
   const doc = await page.send('DOM.getDocument') as { root: { nodeId: number } };
   const q = await page.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '[data-testid="file-input"]' }) as { nodeId: number };
-  await page.send('DOM.setFileInputFiles', { nodeId: q.nodeId, files: [path] });
+  await page.send('DOM.setFileInputFiles', { nodeId: q.nodeId, files: paths });
 }
 
 async function waitFor(expr: string, ms = 8000) {
@@ -45,6 +45,48 @@ async function download(testId: string, ext: string): Promise<{ name: string; by
 }
 
 const downloadZip = async () => unzipSync((await download('download-zip', '.zip')).bytes);
+type StickerMeta = { sheet: string; delays: number[]; place: { x: number; y: number; h: number } };
+const stickersIn = (files: Record<string, Uint8Array>) => JSON.parse(strFromU8(files['assets/sprite.json'])).stickers as StickerMeta[];
+
+const idle = `!document.querySelector('[role="status"]')`;
+const queueText = () => page.eval<string[]>(`[...document.querySelectorAll('[data-testid="queue-item"]')].map((li) => li.textContent.replace(/Remove.*$/, '').trim())`);
+const count = (testId: string) => page.eval<number>(`document.querySelectorAll('[data-testid="${testId}"]').length`);
+/** Alpha of a pixel in the n-th sticker on the screen (0-based). */
+const alpha = (n: number, x: number, y: number) => page.eval<number>(
+  `document.querySelectorAll('[data-testid="sticker"]')[${n}].querySelector('canvas').getContext('2d').getImageData(${x}, ${y}, 1, 1).data[3]`);
+const selectedIndex = () => page.eval<number>(`[...document.querySelectorAll('[data-testid="sticker"]')].findIndex((el) => el.dataset.selected === 'true')`);
+
+async function clearAll() {
+  while (await count('remove-sticker') > 0) await page.eval(`document.querySelector('[data-testid="remove-sticker"]').click()`);
+  await waitFor(`!document.querySelector('[data-testid="queue-item"]')`);
+}
+
+async function addAndWait(n: number, ...files: string[]) {
+  await pick(...files);
+  await waitFor(`document.querySelectorAll('[data-testid="queue-item"]').length === ${n} && ${idle}`);
+}
+
+async function drag(n: number, fx: number, fy: number) {
+  const r = await page.eval<{ sx: number; sy: number; left: number; top: number; width: number; height: number }>(`(() => {
+    const s = document.querySelector('[data-testid="screen"]').getBoundingClientRect();
+    const k = document.querySelectorAll('[data-testid="sticker"]')[${n}].getBoundingClientRect();
+    return { sx: k.x + k.width / 2, sy: k.y + k.height / 2, left: s.x, top: s.y, width: s.width, height: s.height };
+  })()`);
+  const tx = r.left + r.width * fx, ty = r.top + r.height * fy;
+  const mouse = (type: string, x: number, y: number) =>
+    page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  await mouse('mousePressed', r.sx, r.sy);
+  for (let i = 1; i <= 10; i++) await mouse('mouseMoved', r.sx + (tx - r.sx) * i / 10, r.sy + (ty - r.sy) * i / 10);
+  await mouse('mouseReleased', tx, ty);
+}
+
+async function setSize(pct: number) {
+  await page.eval(`(() => {
+    const el = document.querySelector('[data-testid="size"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${pct}');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+}
 
 beforeAll(async () => {
   if (!BASE && !existsSync(join(DIST, 'index.html'))) throw new Error('Run `npm run build` first');
@@ -68,31 +110,32 @@ afterAll(async () => {
 });
 
 describe('sticker widget maker page', () => {
-  it('shows the drop area and the transparent checkbox', async () => {
-    expect(await page.eval<string>(`document.querySelector('.drop-title').textContent`)).toMatch(/Drop your sticker/);
+  it('shows the drop area, the transparent checkbox and an empty screen', async () => {
+    expect(await page.eval<string>(`document.querySelector('.drop-title').textContent`)).toMatch(/Drop your stickers/);
     expect(await page.eval<boolean>(`!!document.querySelector('[data-testid="transparent"]')`)).toBe(true);
+    expect(await page.eval<boolean>(`document.querySelector('[data-testid="file-input"]').multiple`)).toBe(true);
+    expect(await count('queue-item')).toBe(0);
+    expect(await page.eval<string>(`document.querySelector('.screen-note').textContent`)).toMatch(/stickers show up here/);
   });
 
-  it('previews an animated GIF with its own frames', async () => {
-    await pick('white-bg.gif');
-    await waitFor(`!!document.querySelector('[data-testid="preview"]')`);
+  it('takes one file and previews it with its own frames', async () => {
+    await addAndWait(1, 'white-bg.gif');
+    expect(await queueText()).toEqual(['white-bg, 3 frames']);
     const seen = new Set<string>();
     for (let i = 0; i < 20; i++) {
       seen.add(await page.eval<string>(`document.querySelector('[data-testid="preview"]').dataset.frame`));
       await sleep(50);
     }
     expect(seen.size).toBe(3);
-    expect(await page.eval<string>(`document.querySelector('[data-testid="meta"]').textContent`)).toMatch(/white-bg, 3 frames/);
   });
 
-  it('downloads an installable zip', async () => {
+  it('downloads an installable zip for one sticker', async () => {
     const files = await downloadZip();
     expect(Object.keys(files).sort()).toEqual(
-      ['assets/sheet.png', 'assets/sprite.json', 'index.html', 'main.js', 'style.css', 'widget.json'],
+      ['assets/sheet-1.png', 'assets/sprite.json', 'index.html', 'main.js', 'style.css', 'widget.json'],
     );
-    const manifest = JSON.parse(strFromU8(files['widget.json']));
-    expect(manifest.id).toMatch(/^maker\.white-bg-[0-9a-f]{6}$/);
-    expect(JSON.parse(strFromU8(files['assets/sprite.json'])).delays).toEqual([100, 300, 100]);
+    expect(JSON.parse(strFromU8(files['widget.json'])).id).toMatch(/^maker\.white-bg-[0-9a-f]{6}$/);
+    expect(stickersIn(files)[0].delays).toEqual([100, 300, 100]);
   });
 
   it('downloads a single .html widget too', async () => {
@@ -105,110 +148,155 @@ describe('sticker widget maker page', () => {
     expect(html).toMatch(/"place":\{"x":/);
   });
 
-  it('places the sticker where it is dragged on the mock game screen', async () => {
-    const r = await page.eval<{ sx: number; sy: number; left: number; top: number; width: number; height: number }>(`(() => {
-      const s = document.querySelector('[data-testid="screen"]').getBoundingClientRect();
-      const k = document.querySelector('[data-testid="sticker"]').getBoundingClientRect();
-      return { sx: k.x + k.width / 2, sy: k.y + k.height / 2, left: s.x, top: s.y, width: s.width, height: s.height };
-    })()`);
-    const tx = r.left + r.width * 0.25, ty = r.top + r.height * 0.5;
-    const mouse = (type: string, x: number, y: number) =>
-      page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
-    await mouse('mousePressed', r.sx, r.sy);
-    for (let i = 1; i <= 10; i++) await mouse('mouseMoved', r.sx + (tx - r.sx) * i / 10, r.sy + (ty - r.sy) * i / 10);
-    await mouse('mouseReleased', tx, ty);
-    const place = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
-    expect(place.x).toBeCloseTo(0.25, 1);
-    expect(place.y).toBeCloseTo(0.5, 1);
+  it('adds several files at once to the queue and the screen', async () => {
+    await addAndWait(3, 'transparent.gif', 'still.png');
+    expect(await queueText()).toEqual(['white-bg, 3 frames', 'transparent, 2 frames', 'still, 1 frame']);
+    expect(await count('sticker')).toBe(3);
+    expect(await selectedIndex()).toBe(2);
+    const centres = await page.eval<string[]>(`[...document.querySelectorAll('[data-testid="sticker"]')].map((el) => {
+      const r = el.getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ',' + Math.round(r.y + r.height / 2);
+    })`);
+    expect(new Set(centres).size).toBe(3);
   });
 
-  it('changes the size with the slider', async () => {
-    await page.eval(`(() => {
-      const el = document.querySelector('[data-testid="size"]');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '30');
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    const place = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
-    expect(place.h).toBe(0.3);
-  });
-
-  it('moves the sticker with the arrow keys', async () => {
-    const before = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
-    await page.eval(`document.querySelector('[data-testid="sticker"]').focus()`);
-    for (const type of ['rawKeyDown', 'keyUp']) {
-      await page.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-    }
-    const after = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
-    expect(after.x).toBeCloseTo(before.x + 0.01, 3);
-  });
-
-  it('makes a white background transparent when the checkbox is ticked', async () => {
-    await pick('white-bg.gif');
-    await waitFor(`/white-bg, 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
-    const alpha = (x: number, y: number) => page.eval<number>(
-      `document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(${x}, ${y}, 1, 1).data[3]`);
-    expect(await alpha(0, 0)).toBe(255);
-    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
-    await waitFor(`document.querySelector('[data-testid="transparent"]').checked && !document.querySelector('[role="status"]')`);
-    await sleep(100);
-    expect(await alpha(0, 0)).toBe(0);
-    expect(await alpha(30, 30)).toBe(255);
+  it('puts every sticker into one widget', async () => {
     const files = await downloadZip();
-    expect(Object.keys(files)).toContain('assets/sheet.png');
+    const manifest = JSON.parse(strFromU8(files['widget.json']));
+    expect(manifest.id).toMatch(/^maker\.white-bg-plus-2-[0-9a-f]{6}$/);
+    expect(manifest.name).toBe('white-bg + 2 more');
+    expect(Object.keys(files)).toEqual(expect.arrayContaining(['assets/sheet-1.png', 'assets/sheet-2.png', 'assets/sheet-3.png']));
+    expect(stickersIn(files).map((s) => s.delays.length)).toEqual([3, 2, 1]);
+    const { bytes } = await download('download-html', '.html');
+    expect(strFromU8(bytes).match(/data:image\/png;base64,/g)!.length).toBe(3);
+  });
+
+  it('drags one sticker without moving the others, and selects it', async () => {
+    const before = stickersIn(await downloadZip()).map((s) => s.place);
+    await drag(0, 0.25, 0.5);
+    expect(await selectedIndex()).toBe(0);
+    const after = stickersIn(await downloadZip()).map((s) => s.place);
+    expect(after[0].x).toBeCloseTo(0.25, 1);
+    expect(after[0].y).toBeCloseTo(0.5, 1);
+    expect(after.slice(1)).toEqual(before.slice(1));
+  });
+
+  it('changes only the selected sticker with the size slider', async () => {
+    const before = stickersIn(await downloadZip()).map((s) => s.place.h);
+    await setSize(30);
+    const after = stickersIn(await downloadZip()).map((s) => s.place.h);
+    expect(after).toEqual([0.3, before[1], before[2]]);
+  });
+
+  it('selects a sticker from the queue', async () => {
+    await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[1].click()`);
+    expect(await selectedIndex()).toBe(1);
+    expect(await page.eval<string>(`document.querySelectorAll('[data-testid="queue-item"]')[1].getAttribute('aria-current')`)).toBe('true');
+    await setSize(10);
+    expect(stickersIn(await downloadZip()).map((s) => s.place.h)[1]).toBe(0.1);
+  });
+
+  it('moves the focused sticker with the arrow keys', async () => {
+    const before = stickersIn(await downloadZip()).map((s) => s.place);
+    await page.eval(`document.querySelectorAll('[data-testid="sticker"]')[2].focus()`);
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', { type, key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
+    }
+    const after = stickersIn(await downloadZip()).map((s) => s.place);
+    expect(after[2].x).toBeCloseTo(before[2].x - 0.01, 3);
+    expect(after.slice(0, 2)).toEqual(before.slice(0, 2));
+    expect(await selectedIndex()).toBe(2);
+  });
+
+  it('removes a sticker from the queue and the screen', async () => {
+    await page.eval(`document.querySelectorAll('[data-testid="remove-sticker"]')[1].click()`);
+    await waitFor(`document.querySelectorAll('[data-testid="queue-item"]').length === 2`);
+    expect(await queueText()).toEqual(['white-bg, 3 frames', 'still, 1 frame']);
+    expect(await count('sticker')).toBe(2);
+    expect(stickersIn(await downloadZip()).length).toBe(2);
+  });
+
+  it('shows the empty screen again when the last sticker is removed', async () => {
+    await clearAll();
+    expect(await count('sticker')).toBe(0);
+    expect(await page.eval<boolean>(`!!document.querySelector('.screen-note')`)).toBe(true);
+    expect(await page.eval<boolean>(`!!document.querySelector('[data-testid="download-zip"]')`)).toBe(false);
+  });
+
+  it('makes the background transparent for the selected sticker only', async () => {
+    await addAndWait(2, 'white-bg.gif', 'white-bg.gif');
+    expect(await alpha(0, 0, 0)).toBe(255);
+    expect(await alpha(1, 0, 0)).toBe(255);
+    await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[0].click()`);
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(`document.querySelector('[data-testid="transparent"]').checked && ${idle}`);
+    await sleep(100);
+    expect(await alpha(0, 0, 0)).toBe(0);
+    expect(await alpha(0, 30, 30)).toBe(255);
+    expect(await alpha(1, 0, 0)).toBe(255);
+  });
+
+  it('shows each sticker its own checkbox setting', async () => {
+    await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[1].click()`);
+    expect(await page.eval<boolean>(`document.querySelector('[data-testid="transparent"]').checked`)).toBe(false);
+    await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[0].click()`);
+    expect(await page.eval<boolean>(`document.querySelector('[data-testid="transparent"]').checked`)).toBe(true);
   });
 
   it('puts the background back when the checkbox is unticked', async () => {
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
-    await waitFor(`!document.querySelector('[data-testid="transparent"]').checked && !document.querySelector('[role="status"]')`);
+    await waitFor(`!document.querySelector('[data-testid="transparent"]').checked && ${idle}`);
     await sleep(100);
-    expect(await page.eval<number>(
-      `document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(0, 0, 1, 1).data[3]`)).toBe(255);
+    expect(await alpha(0, 0, 0)).toBe(255);
   });
 
-  it('keeps the checkbox choice for the next file', async () => {
+  it('uses the last checkbox choice for new files', async () => {
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
-    await waitFor(`!document.querySelector('[role="status"]')`);
-    await pick('white-bg.gif');
-    await sleep(300);
-    await waitFor(`!!document.querySelector('[data-testid="preview"]') && !document.querySelector('[role="status"]')`);
+    await waitFor(idle);
+    await addAndWait(3, 'white-bg.gif');
     await sleep(100);
-    expect(await page.eval<number>(
-      `document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(0, 0, 1, 1).data[3]`)).toBe(0);
+    expect(await selectedIndex()).toBe(2);
+    expect(await alpha(2, 0, 0)).toBe(0);
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
-    await waitFor(`!document.querySelector('[role="status"]')`);
+    await waitFor(idle);
+    await clearAll();
+  });
+
+  it('refuses more than 8 stickers and says so', async () => {
+    const nine = Array.from({ length: 9 }, () => 'still.png');
+    await pick(...nine);
+    await waitFor(`document.querySelectorAll('[data-testid="queue-item"]').length === 8 && ${idle}`);
+    expect(await page.eval<string>(`document.querySelector('.error').textContent`)).toMatch(/8 stickers/);
+    await clearAll();
+  });
+
+  it('loads the good files and explains a bad one', async () => {
+    await pick('white-bg.gif', 'not-image.txt');
+    await waitFor(`document.querySelectorAll('[data-testid="queue-item"]').length === 1 && ${idle} && !!document.querySelector('.error')`);
+    expect(await page.eval<string>(`document.querySelector('.error').textContent`)).toMatch(/not-image\.txt.*not a GIF, PNG, JPG or WebP/);
+    await clearAll();
   });
 
   it('thins a 75-frame GIF to 40 and keeps its total time', async () => {
-    await pick('many.gif');
-    await waitFor(`/many, 38 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
-    const meta = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json']));
+    await addAndWait(1, 'many.gif');
+    expect(await queueText()).toEqual(['many, 38 frames']);
+    const [meta] = stickersIn(await downloadZip());
     expect(meta.delays.length).toBeLessThanOrEqual(40);
-    expect(meta.delays.reduce((a: number, b: number) => a + b, 0)).toBe(3000);
-  });
-
-  it('explains when the file is not an image', async () => {
-    await pick('not-image.txt');
-    await waitFor(`!!document.querySelector('.error')`);
-    expect(await page.eval<string>(`document.querySelector('.error').textContent`)).toMatch(/not a GIF, PNG, JPG or WebP/);
-  });
-
-  it('accepts a still PNG', async () => {
-    await pick('still.png');
-    await waitFor(`/still, 1 frame$/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    expect(meta.delays.reduce((a, b) => a + b, 0)).toBe(3000);
+    await clearAll();
   });
 
   it('leaves an already-transparent GIF unchanged with the checkbox on', async () => {
-    await pick('transparent.gif');
-    await waitFor(`/transparent, 2 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    await addAndWait(1, 'transparent.gif');
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
-    await waitFor(`document.querySelector('[data-testid="transparent"]').checked && !document.querySelector('[role="status"]')`);
+    await waitFor(`document.querySelector('[data-testid="transparent"]').checked && ${idle}`);
     await sleep(100);
     const px = (x: number, y: number) => page.eval<number[]>(
       `Array.from(document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(${x}, ${y}, 1, 1).data)`);
     expect((await px(0, 0))[3]).toBe(0);
     expect(await px(10, 10)).toEqual([0, 0, 255, 255]);
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
-    await waitFor(`!document.querySelector('[role="status"]')`);
+    await waitFor(idle);
+    await clearAll();
   });
 
   it('explains when the file is over 15 MB', async () => {
@@ -222,9 +310,8 @@ describe('sticker widget maker page', () => {
     rmSync(big);
   });
 
-  it('recovers from an error with the next file', async () => {
-    await pick('white-bg.gif');
-    await waitFor(`/white-bg, 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+  it('clears the error with the next file', async () => {
+    await addAndWait(1, 'white-bg.gif');
     expect(await page.eval<boolean>(`!!document.querySelector('.error')`)).toBe(false);
   });
 
@@ -239,12 +326,12 @@ describe('sticker widget maker page', () => {
       return el.labels && el.labels[0] ? el.labels[0].textContent.trim() : '';
     })`);
     expect(labels.every((l) => l.length > 0)).toBe(true);
-    expect(await page.eval<string>(`document.querySelector('[data-testid="sticker"]').getAttribute('aria-label')`)).toMatch(/arrow keys/);
+    expect(await page.eval<string>(`document.querySelector('[data-testid="sticker"]').getAttribute('aria-label')`)).toMatch(/white-bg.*arrow keys/);
+    expect(await page.eval<string>(`document.querySelector('[data-testid="remove-sticker"]').getAttribute('aria-label')`)).toBe('Remove white-bg');
   });
 
   it('reaches the file picker first with Tab on a fresh page', async () => {
-    const loaded = page.send('Page.reload');
-    await loaded;
+    await page.send('Page.reload');
     await waitFor(`!!document.querySelector('[data-testid="file-input"]')`);
     await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });

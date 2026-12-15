@@ -1,41 +1,43 @@
-// Sticker widget runtime: plays a sprite sheet with per-frame delays.
+// Sticker widget runtime: plays one or more sprite sheets, each with its own per-frame delays.
 // Uses only window.nfsu2Widget and bundle-local / data: assets.
 (function () {
   'use strict';
   var sdk = window.nfsu2Widget;
-  var el = document.getElementById('sticker');
-  var SIZES = { s: 0.12, m: 0.18, l: 0.26 }; // sticker height as a share of the game picture
+  var root = document.getElementById('stickers');
+  var SCALES = { placed: 1, smaller: 0.75, bigger: 1.25 };
+  var DEFAULT_PLACE = { x: 0.92, y: 0.45, h: 0.18 };
 
-  var data = window.__STICKER__ || {
-    meta: JSON.parse(sdk.assetText('assets/sprite.json')),
-    url: sdk.assetUrl('assets/sheet.png'),
-  };
-  var meta = data.meta;
-  var n = meta.delays.length;
-  var aspect = meta.frameW / meta.frameH;
-
-  el.style.backgroundImage = 'url("' + data.url + '")';
-  el.style.backgroundSize = meta.cols * 100 + '% ' + meta.rows * 100 + '%';
+  var data = window.__STICKERS__ || JSON.parse(sdk.assetText('assets/sprite.json'));
+  var stickers = data.stickers.map(function (m, i) {
+    var el = document.createElement('div');
+    el.className = 'sticker';
+    el.dataset.index = String(i);
+    el.style.backgroundImage = 'url("' + (m.url || sdk.assetUrl('assets/' + m.sheet)) + '")';
+    el.style.backgroundSize = m.cols * 100 + '% ' + m.rows * 100 + '%';
+    root.appendChild(el);
+    return { meta: m, el: el, frame: 0 };
+  });
 
   var settings = Object.assign({}, sdk.settings);
   var layout = null;
   var carOk = false;
   var userHidden = false;
-  var frame = 0;
 
-  function showFrame(i) {
-    var c = i % meta.cols;
-    var r = Math.floor(i / meta.cols);
-    el.style.backgroundPositionX = meta.cols > 1 ? (c * 100) / (meta.cols - 1) + '%' : '0%';
-    el.style.backgroundPositionY = meta.rows > 1 ? (r * 100) / (meta.rows - 1) + '%' : '0%';
-    el.dataset.frame = String(i);
+  function showFrame(s, i) {
+    var m = s.meta;
+    var c = i % m.cols;
+    var r = Math.floor(i / m.cols);
+    s.el.style.backgroundPositionX = m.cols > 1 ? (c * 100) / (m.cols - 1) + '%' : '0%';
+    s.el.style.backgroundPositionY = m.rows > 1 ? (r * 100) / (m.rows - 1) + '%' : '0%';
+    s.el.dataset.frame = String(i);
   }
 
-  function tick() {
-    showFrame(frame);
-    var delay = Math.max(20, meta.delays[frame] || 100);
-    frame = (frame + 1) % n;
-    if (n > 1) setTimeout(tick, delay);
+  function tick(s) {
+    var n = s.meta.delays.length;
+    showFrame(s, s.frame);
+    var delay = Math.max(20, s.meta.delays[s.frame] || 100);
+    s.frame = (s.frame + 1) % n;
+    if (n > 1) setTimeout(function () { tick(s); }, delay);
   }
 
   function place() {
@@ -43,34 +45,21 @@
     var H = innerHeight || 1080;
     var rect = layout && layout.rect && layout.rect.length === 4 ? layout.rect : [0, 0, 1, 1];
     var px = rect[0] * W, py = rect[1] * H, pw = rect[2] * W, ph = rect[3] * H;
-    var place = meta.place || { x: 0.92, y: 0.45, h: 0.18 };
-    var share = settings.size === 'custom' || !SIZES[settings.size] ? place.h : SIZES[settings.size];
-    var h = Math.round(ph * share);
-    var w = Math.round(h * aspect);
-    var m = Math.round(ph * 0.03);
-    var mm = settings.pos === 'custom' || !settings.pos ? 0 : m;
-    var clampX = function (x) { return Math.round(Math.min(Math.max(x, px + mm), px + pw - w - mm)); };
-    var clampY = function (y) { return Math.round(Math.min(Math.max(y, py + mm), py + ph - h - mm)); };
-    var left = px + m, right = px + pw - w - m, center = px + (pw - w) / 2;
-    var top = py + m, bottom = py + ph - h - m;
-    var p;
-    switch (settings.pos) {
-      case 'right-mid': p = [right, py + ph * 0.6 - h - m]; break;
-      case 'left-mid': p = [left, py + ph * 0.66 - h - m]; break;
-      case 'top-left': p = [left, top]; break;
-      case 'top-center': p = [center, top]; break;
-      case 'top-right': p = [right, py + ph * 0.2]; break;
-      case 'bottom-left': p = [left, bottom]; break;
-      case 'bottom-right': p = [right, bottom]; break;
-      default: p = [px + place.x * pw - w / 2, py + place.y * ph - h / 2]; // 'custom'
-    }
-    el.style.width = w + 'px';
-    el.style.height = h + 'px';
-    el.style.transform = 'translate(' + clampX(p[0]) + 'px,' + clampY(p[1]) + 'px)';
+    var scale = SCALES[settings.size] || 1;
+    stickers.forEach(function (s) {
+      var p = s.meta.place || DEFAULT_PLACE;
+      var h = Math.round(ph * p.h * scale);
+      var w = Math.round(h * (s.meta.frameW / s.meta.frameH));
+      var x = Math.round(Math.min(Math.max(px + p.x * pw - w / 2, px), px + pw - w));
+      var y = Math.round(Math.min(Math.max(py + p.y * ph - h / 2, py), py + ph - h));
+      s.el.style.width = w + 'px';
+      s.el.style.height = h + 'px';
+      s.el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    });
   }
 
   function update() {
-    el.hidden = !carOk || userHidden;
+    root.hidden = !carOk || userHidden;
   }
 
   sdk.on('car', function (c) {
@@ -85,5 +74,5 @@
   addEventListener('resize', place);
 
   place();
-  tick();
+  stickers.forEach(tick);
 })();

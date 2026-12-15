@@ -38,3 +38,19 @@ export function nudge(p: Place, key: string, big: boolean, stickerAspect: number
   const s = big ? 0.05 : 0.01;
   return clampPlace({ ...p, x: p.x + d[0] * s, y: p.y + d[1] * s }, stickerAspect, screenAspect);
 }
+
+/** How many stickers one widget can hold. */
+export const MAX_STICKERS = 8;
+
+/**
+ * Where the n-th sticker (0-based) starts: the default place for the first, then one
+ * sticker-width to the left each, wrapping to the row above when the screen runs out.
+ */
+export function startPlace(n: number, stickerAspect: number, screenAspect = SCREEN_ASPECT): Place {
+  const base = clampPlace(DEFAULT_PLACE, stickerAspect, screenAspect);
+  const w = stickerWidthFrac(base.h, stickerAspect, screenAspect);
+  const perRow = Math.max(1, Math.floor((base.x - w / 2) / w + 1e-9) + 1);
+  const row = Math.floor(n / perRow);
+  const col = n % perRow;
+  return clampPlace({ ...base, x: base.x - col * w, y: base.y - row * base.h }, stickerAspect, screenAspect);
+}
