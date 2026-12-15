@@ -1,0 +1,12 @@
+Source spec: SPEC.md · Plan: tasks/plan.md
+
+- [x] T1: Scaffold (Vite + React + TS), tooling, public GitHub repo, first push
+- [ ] T2: Widget package: ids, manifest, runtime template, zip + limits, runtime test
+- [ ] T3: Frames → sheet: thin, scale, grid layout, PNG
+- [ ] T4: Page MVP: drop → decode → preview → download zip
+- [ ] ⏸ Checkpoint A: user installs a generated zip in game
+- [ ] T5: "Make background transparent" checkbox (edge flood-fill)
+- [ ] T6: Single `.html` download
+- [ ] T7: E2E suite, error UX, footer, a11y
+- [ ] ⏸ Checkpoint B: user reviews page + in-game test
+- [ ] T8: Vercel deploy (after account confirmed) + GitHub auto-deploy, live E2E

@@ -1,0 +1,5 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111318; color: #e8eaf0; }
+body { margin: 0; }
+.page { max-width: 640px; margin: 0 auto; padding: 48px 20px; }
+h1 { font-size: 1.8rem; margin: 0 0 8px; }
+.lead { color: #a9afbd; margin: 0 0 32px; }
