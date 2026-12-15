@@ -3,7 +3,7 @@ import { makeWidgetId, slugify } from './ids';
 import { DEFAULT_PLACE, clampPlace, type Place } from './placement';
 import { composeSheet, FRAME_MAX_H, FRAME_MAX_W, scaleImage, thinFrames } from './sheet';
 import type { Frame, RGBAImage } from './types';
-import { checkLimits, makeWidgetFiles, makeZip, LIMITS, type FileMap, type SpriteMeta } from './widget/bundle';
+import { checkHtmlLimit, checkLimits, makeSingleHtml, makeWidgetFiles, makeZip, LIMITS, type FileMap, type SpriteMeta } from './widget/bundle';
 
 /** Downscale one image to fit the widget frame box (never upscale). */
 export function fitToFrame(img: RGBAImage): RGBAImage {
@@ -38,6 +38,8 @@ export interface BuiltWidget extends PreparedSticker {
   files: FileMap;
   zip: Uint8Array;
   limits: ReturnType<typeof checkLimits>;
+  /** Built on demand (it embeds the whole sheet as base64). */
+  html: () => { text: string; limit: ReturnType<typeof checkHtmlLimit> };
 }
 
 export async function prepareSticker(o: {
@@ -62,8 +64,16 @@ export function packageWidget(p: PreparedSticker, place: Place = DEFAULT_PLACE):
   const files = makeWidgetFiles({ id: p.id, name: p.name, sheetPng: p.sheetPng, meta });
   const zip = makeZip(files);
   const limits = checkLimits(files);
+  let html: { text: string; limit: ReturnType<typeof checkHtmlLimit> } | null = null;
   return {
     ...p, meta, files, zip,
+    html: () => {
+      if (!html) {
+        const text = makeSingleHtml({ id: p.id, name: p.name, sheetPng: p.sheetPng, meta });
+        html = { text, limit: checkHtmlLimit(text) };
+      }
+      return html;
+    },
     limits: limits.ok && zip.byteLength > LIMITS.bundleBytes ? { ok: false, reason: 'The widget zip is over 8 MB.' } : limits,
   };
 }

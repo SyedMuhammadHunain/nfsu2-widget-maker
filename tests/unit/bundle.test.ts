@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
-import { checkLimits, makeZip, makeWidgetFiles, LIMITS } from '../../src/lib/widget/bundle';
+import { checkHtmlLimit, checkLimits, makeSingleHtml, makeZip, makeWidgetFiles, LIMITS } from '../../src/lib/widget/bundle';
 
 const meta = { cols: 2, rows: 1, frameW: 10, frameH: 20, delays: [100, 300], place: { x: 0.25, y: 0.5, h: 0.3 } };
 const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
@@ -56,5 +56,42 @@ describe('checkLimits', () => {
   it('rejects 64 or more files', () => {
     const files = Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`f${i}`, big(1)]));
     expect(checkLimits(files).ok).toBe(false);
+  });
+});
+
+describe('makeSingleHtml', () => {
+  const html = makeSingleHtml({ id: 'maker.cat-abc123', name: 'Cat </script><b>', sheetPng: png, meta });
+  const manifestText = html.match(/<script type="application\/json" id="nfsu2-widget">([\s\S]*?)<\/script>/)![1];
+
+  it('starts with a parseable manifest tag', () => {
+    expect(html.startsWith('<!doctype html>')).toBe(true);
+    const m = JSON.parse(manifestText);
+    expect(m.id).toBe('maker.cat-abc123');
+    expect(m.name).toBe('Cat </script><b>');
+    expect(m.entry).toBeUndefined();
+  });
+  it('cannot be broken out of by the name', () => {
+    expect(manifestText).not.toContain('</script>');
+  });
+  it('embeds the sheet as a data URL and the sprite meta', () => {
+    expect(html).toContain('data:image/png;base64,' + btoa(String.fromCharCode(...png)));
+    expect(html).toContain('"delays":[100,300]');
+  });
+  it('inlines CSS and JS with no external files or URLs', () => {
+    expect(html).toMatch(/<style>[\s\S]*position:\s*fixed/);
+    expect(html).toContain('nfsu2Widget');
+    expect(html).not.toMatch(/https?:\/\//);
+    expect(html).not.toMatch(/<link|src="/);
+  });
+});
+
+describe('checkHtmlLimit', () => {
+  it('allows up to 4 MB', () => {
+    expect(checkHtmlLimit('x'.repeat(1000))).toEqual({ ok: true });
+  });
+  it('explains when the single file is over 4 MB', () => {
+    const r = checkHtmlLimit('x'.repeat(LIMITS.fileBytes + 1));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.reason).toMatch(/4 MB.*\.zip/);
   });
 });

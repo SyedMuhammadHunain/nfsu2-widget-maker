@@ -5,7 +5,7 @@ import { strFromU8 } from 'fflate';
 import type { Server } from 'node:http';
 import { launch, serveDir, sleep, type Page } from '../lib/browser';
 import { colourSheet } from '../lib/png';
-import { makeWidgetFiles, type SpriteMeta } from '../../src/lib/widget/bundle';
+import { makeSingleHtml, makeWidgetFiles, type SpriteMeta } from '../../src/lib/widget/bundle';
 
 const meta: SpriteMeta = { cols: 2, rows: 2, frameW: 40, frameH: 50, delays: [100, 300, 100], place: { x: 0.25, y: 0.5, h: 0.3 } };
 const sheet = colourSheet(2, 2, 40, 50, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]]);
@@ -22,8 +22,11 @@ new MutationObserver(function () {
 }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-frame'] });
 </script><script src="mock-sdk.js"></script>`;
 
-const harness = strFromU8(files['index.html']).replace('<script src="main.js">', PRELUDE + '<script src="main.js">');
+const zipHarness = strFromU8(files['index.html']).replace('<script src="main.js">', PRELUDE + '<script src="main.js">');
+const single = makeSingleHtml({ id: 'maker.test-000000', name: 'Test', sheetPng: sheet, meta });
+const htmlHarness = single.replace('<script id="runtime">', PRELUDE + '<script id="runtime">');
 
+describe.each(['zip', 'html'] as const)('generated widget runtime (%s)', (variant) => {
 let browser: Awaited<ReturnType<typeof launch>>;
 let server: Server;
 let page: Page;
@@ -31,7 +34,7 @@ let page: Page;
 beforeAll(async () => {
   const served = await serveDir('/nonexistent', {
     ...files,
-    'index.html': harness,
+    'index.html': variant === 'zip' ? zipHarness : htmlHarness,
     'favicon.ico': new Uint8Array(),
     'mock-sdk.js': readFileSync(new URL('./mock-sdk.js', import.meta.url)),
   });
@@ -51,7 +54,7 @@ const box = () => page.eval<{ hidden: boolean; w: number; h: number; x: number; 
   return { hidden: el.hidden, w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), y: Math.round(r.y) };
 })()`);
 
-describe('generated widget runtime', () => {
+describe('behaviour', () => {
   it('stays hidden until the car feed says we are in the world', async () => {
     expect((await box()).hidden).toBe(true);
     await page.eval('__mock.car(true, false)');
@@ -123,7 +126,14 @@ describe('generated widget runtime', () => {
     expect((await box()).hidden).toBe(false);
   });
 
+  it('loads the sheet from the right place', async () => {
+    const bg = await page.eval<string>(`document.getElementById('sticker').style.backgroundImage`);
+    expect(bg.startsWith(variant === 'html' ? 'url("data:image/png;base64,' : 'url("assets/sheet.png')).toBe(true);
+  });
+
   it('logs no errors', () => {
     expect(page.errors).toEqual([]);
   });
+});
+
 });

@@ -46,3 +46,36 @@ export function checkLimits(files: FileMap): { ok: true } | { ok: false; reason:
   if (total > LIMITS.bundleBytes) return { ok: false, reason: `The widget is ${mb(total)}; the game allows 8 MB in total.` };
   return { ok: true };
 }
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** JSON that is safe inside a <script> element. */
+const scriptJson = (v: unknown, indent?: number) => JSON.stringify(v, null, indent).replace(/</g, '\\u003c');
+
+/** One self-contained .html widget: manifest tag, inline CSS/JS, sheet as a data: URL. */
+export function makeSingleHtml(o: { id: string; name: string; sheetPng: Uint8Array; meta: SpriteMeta }): string {
+  const { entry: _entry, ...manifest } = makeManifest({ id: o.id, name: o.name }); // entry is zip-only
+  void _entry;
+  const sticker = { meta: o.meta, url: `data:image/png;base64,${toBase64(o.sheetPng)}` };
+  return [
+    '<!doctype html>',
+    '<meta charset="utf-8">',
+    `<script type="application/json" id="nfsu2-widget">\n${scriptJson(manifest, 2)}\n</script>`,
+    `<style>\n${runtimeCss}</style>`,
+    '<div id="sticker" hidden></div>',
+    `<script>window.__STICKER__ = ${scriptJson(sticker)};</script>`,
+    `<script id="runtime">\n${runtimeJs}</script>`,
+    '',
+  ].join('\n');
+}
+
+export function checkHtmlLimit(html: string): { ok: true } | { ok: false; reason: string } {
+  const size = new Blob([html]).size;
+  return size > LIMITS.fileBytes
+    ? { ok: false, reason: `The single .html file would be ${mb(size)}; the game allows 4 MB per file. Use the .zip instead.` }
+    : { ok: true };
+}

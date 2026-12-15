@@ -31,17 +31,19 @@ async function waitFor(expr: string, ms = 8000) {
   throw new Error(`timed out waiting for ${expr}`);
 }
 
-async function downloadZip(): Promise<Record<string, Uint8Array>> {
+async function download(testId: string, ext: string): Promise<{ name: string; bytes: Uint8Array }> {
   for (const f of readdirSync(downloads)) rmSync(join(downloads, f));
-  await page.eval(`document.querySelector('[data-testid="download-zip"]').click()`);
+  await page.eval(`document.querySelector('[data-testid="${testId}"]').click()`);
   const end = Date.now() + 8000;
   while (Date.now() < end) {
-    const done = readdirSync(downloads).find((f) => f.endsWith('.zip'));
-    if (done) { await sleep(100); return unzipSync(new Uint8Array(readFileSync(join(downloads, done)))); }
+    const done = readdirSync(downloads).find((f) => f.endsWith(ext));
+    if (done) { await sleep(100); return { name: done, bytes: new Uint8Array(readFileSync(join(downloads, done))) }; }
     await sleep(50);
   }
-  throw new Error('zip was not downloaded');
+  throw new Error(`${ext} was not downloaded`);
 }
+
+const downloadZip = async () => unzipSync((await download('download-zip', '.zip')).bytes);
 
 beforeAll(async () => {
   if (!BASE && !existsSync(join(DIST, 'index.html'))) throw new Error('Run `npm run build` first');
@@ -90,6 +92,16 @@ describe('sticker widget maker page', () => {
     const manifest = JSON.parse(strFromU8(files['widget.json']));
     expect(manifest.id).toMatch(/^maker\.white-bg-[0-9a-f]{6}$/);
     expect(JSON.parse(strFromU8(files['assets/sprite.json'])).delays).toEqual([100, 300, 100]);
+  });
+
+  it('downloads a single .html widget too', async () => {
+    const { name, bytes } = await download('download-html', '.html');
+    expect(name).toBe('white-bg-widget.html');
+    const html = strFromU8(bytes);
+    const m = JSON.parse(html.match(/<script type="application\/json" id="nfsu2-widget">([\s\S]*?)<\/script>/)![1]);
+    expect(m.id).toMatch(/^maker\.white-bg-[0-9a-f]{6}$/);
+    expect(html).toContain('data:image/png;base64,');
+    expect(html).toMatch(/"place":\{"x":/);
   });
 
   it('places the sticker where it is dragged on the mock game screen', async () => {
