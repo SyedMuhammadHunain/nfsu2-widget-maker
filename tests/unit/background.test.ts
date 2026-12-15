@@ -91,6 +91,58 @@ describe('removeBackground', () => {
     expect(performance.now() - t).toBeLessThan(1000);
   });
 
+  it('removes a scene background: sky gradient on top, grey ground below (bug: user GIF, 2026-12-15)', () => {
+    // 60x80: sky fades from (130,160,200) at the top to (198,227,239) at the horizon (y=50),
+    // grey ground (106,99,96) below, with GIF-like dither noise; a character with a dark
+    // outline and brown/white fill stands across the horizon.
+    const W = 60, H = 80;
+    const im = img(W, H, [0, 0, 0, 255]);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const n = ((x * 7 + y * 13) % 5) - 2; // ±2 dither
+      if (y < 50) {
+        const t = y / 49;
+        set(im, x, y, [130 + 68 * t + n, 160 + 67 * t + n, 200 + 39 * t + n, 255]);
+      } else {
+        set(im, x, y, [106 + n, 99 + n, 96 + n, 255]);
+      }
+    }
+    for (let y = 20; y <= 70; y++) for (let x = 20; x <= 40; x++) {
+      const edge = y === 20 || y === 70 || x === 20 || x === 40;
+      set(im, x, y, edge ? [40, 30, 30, 255] : y < 45 ? [150, 80, 50, 255] : [245, 245, 250, 255]);
+    }
+    const [out] = removeBackground([frame(im)]);
+    const a = (x: number, y: number) => get(out.image, x, y)[3];
+    for (const [x, y] of [[0, 0], [59, 0], [0, 79], [59, 79], [30, 5], [5, 40], [5, 49], [50, 50], [10, 65], [30, 76]]) {
+      expect(a(x, y), `background at ${x},${y}`).toBe(0);
+    }
+    for (const [x, y] of [[30, 30], [30, 60], [20, 20], [40, 70]]) {
+      expect(a(x, y), `character at ${x},${y}`).toBe(255);
+    }
+  });
+
+  it('clears dithered speckles where sky meets ground, but keeps small separate details', () => {
+    const W = 60, H = 80;
+    const im = img(W, H, [0, 0, 0, 255]);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      set(im, x, y, y < 40 ? [198, 227, 239, 255] : [106, 99, 96, 255]);
+    }
+    // horizon band dithered between sky, ground and an in-between colour seen nowhere on the border
+    for (let y = 38; y <= 42; y++) for (let x = 0; x < W; x++) {
+      const k = (x + 2 * y) % 3;
+      set(im, x, y, k === 0 ? [198, 227, 239, 255] : k === 1 ? [106, 99, 96, 255] : [160, 170, 175, 255]);
+    }
+    for (let y = 30; y <= 60; y++) for (let x = 25; x <= 35; x++) set(im, x, y, y === 30 || y === 60 || x === 25 || x === 35 ? [20, 20, 20, 255] : [150, 80, 50, 255]);
+    // a small separate sparkle (5x5) away from the character
+    for (let y = 10; y < 15; y++) for (let x = 45; x < 50; x++) set(im, x, y, [255, 200, 0, 255]);
+    const [out] = removeBackground([frame(im)]);
+    const a = (x: number, y: number) => get(out.image, x, y)[3];
+    let left = 0;
+    for (let y = 38; y <= 42; y++) for (let x = 0; x < 20; x++) if (a(x, y) > 0) left++;
+    expect(left, 'speckles left in the horizon band').toBe(0);
+    expect(a(30, 45)).toBe(255);
+    expect(a(47, 12), 'sparkle kept').toBe(255);
+  });
+
   it('has a sensible fixed tolerance', () => {
     expect(TOLERANCE).toBeGreaterThan(10);
     expect(TOLERANCE).toBeLessThan(80);

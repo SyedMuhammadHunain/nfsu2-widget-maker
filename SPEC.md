@@ -25,10 +25,17 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
 2. **Preview:** after a drop, the page plays a live animated preview over a dark,
    game-like backdrop. Each frame shows for its own original delay.
 3. **Transparent checkbox:** "Make background transparent" is off by default.
-   - **On:** the background is removed by flood-filling from the image edges
-     using the corner colour. The tolerance is fixed in V1.
-     - Only colour connected to the border is removed. The same colour *inside*
-       the character, such as white eyes, is kept.
+   - **On:** the background is removed by growing a region from the image
+     edges. It takes in pixels that have one of the common border colours and
+     change only gradually from their neighbour. So a plain colour, a sky
+     gradient and a floor all go, and a character's outline stops the region.
+     Tolerances are fixed in V1.
+     - Dithered specks where two background colours meet are cleaned up.
+       Detached parts larger than 16 px or 0.05 % of the image are kept.
+     - Only background connected to the border is removed. The same colour
+       *inside* the character, such as white eyes, is kept.
+     - Changed 2026-12-15: a 3D-scene GIF (sky gradient above grey ground) was
+       left almost untouched by the original single corner-colour key.
      - The preview updates within 1 s for a 40-frame 480×480 GIF.
    - **Off:** pixels are kept exactly as they are. Already-transparent GIFs stay
      transparent.
