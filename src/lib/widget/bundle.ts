@@ -4,7 +4,9 @@ import runtimeHtml from '../../widget-runtime/index.html?raw';
 import runtimeJs from '../../widget-runtime/main.js?raw';
 import runtimeCss from '../../widget-runtime/style.css?raw';
 
-export interface SpriteMeta { cols: number; rows: number; frameW: number; frameH: number; delays: number[] }
+import type { Place } from '../placement';
+
+export interface SpriteMeta { cols: number; rows: number; frameW: number; frameH: number; delays: number[]; place?: Place }
 export type FileMap = Record<string, Uint8Array>;
 
 export const LIMITS = { fileBytes: 4 * 1024 * 1024, bundleBytes: 8 * 1024 * 1024, files: 64 };

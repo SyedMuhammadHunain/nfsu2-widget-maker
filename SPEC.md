@@ -53,9 +53,10 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
    - It is hidden outside the world and in menus or pause:
      `c.car && c.state.world && !c.state.menu`.
    - In-game settings:
-     - `pos`: right above speedometer (default), left above minimap, top-left,
-       top-centre, top-right, bottom-left or bottom-right.
-     - `size`: S, M (default) or L.
+     - `pos`: "Where I placed it on the website" (default), right above
+       speedometer, left above minimap, top-left, top-centre, top-right,
+       bottom-left or bottom-right.
+     - `size`: "Size I chose on the website" (default), S, M or L.
    - Hotkey: Alt+J toggles it.
    - Feeds: `["car"]` only. No audio, no music, no fetch and no external URLs.
 7. **Unique ids:** each generated widget gets the id
@@ -65,7 +66,21 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
    - The widget name comes from the filename.
 8. **Privacy:** everything runs in the visitor's browser. There is no upload, no
    server and no analytics in V1.
-9. **One-line footer:** "Use art you're allowed to use. Don't share zips that
+9. **Placement (added 2026-12-15 after Checkpoint A):** two stickers made on the
+   site both appeared above the speedometer, on top of each other. So, after a
+   drop, the page shows a small 16:9 "game screen" with the minimap and the
+   speedometer marked, and the sticker on it.
+   - The player **drags the sticker** to where it should appear. Arrow keys move
+     it too (Shift for bigger steps).
+   - A **Size** slider sets its height from 8% to 40% of the screen height
+     (default 18%).
+   - The sticker always stays fully on screen.
+   - The choice is saved in `assets/sprite.json` as
+     `place: {x, y, h}` (centre x/y and height, as fractions of the game picture).
+     The in-game defaults use it.
+   - Re-making the same image with a new place updates the same widget, because
+     the `custom` setting value stays and the assets change.
+10. **One-line footer:** "Use art you're allowed to use. Don't share zips that
    contain other people's art without their permission."
 
 ## Tech Stack
@@ -215,8 +230,7 @@ export function thinFrames(frames: Frame[], max = 40): Frame[] {
 - Tolerance slider and click-to-remove-colour: the user wants only the checkbox
   in V1. V2.
 - Music-reactive dancing (it already exists in Idol Player): V2 option.
-- Several stickers in one widget, and position/size controls on the website
-  (these are in-game settings for now): V2.
+- Several stickers in one widget: V2.
 - Video input (MP4/WebM), a gallery or sharing, accounts, an Urdu UI: later.
 
 ## Decisions (resolved 2026-12-15)

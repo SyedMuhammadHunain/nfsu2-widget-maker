@@ -42,3 +42,14 @@ describe('fitToFrame', () => {
     expect([out.width, out.height]).toEqual([200, 200]);
   });
 });
+
+describe('packageWidget place', () => {
+  it('stores a clamped place in sprite.json', async () => {
+    const bytes = fx('white-bg.gif');
+    const w = await buildWidget({ frames: decodeGif(bytes), filename: 'a.gif', sourceBytes: bytes, encodePng: enc, place: { x: 2, y: 0.5, h: 0.2 } });
+    const place = JSON.parse(strFromU8(unzipSync(w.zip)['assets/sprite.json'])).place;
+    expect(place.x).toBeLessThan(1);
+    expect(place.y).toBe(0.5);
+    expect(place.h).toBe(0.2);
+  });
+});

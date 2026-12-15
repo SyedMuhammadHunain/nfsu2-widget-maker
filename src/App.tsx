@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { APP_TITLE } from './constants';
 import { DropZone } from './components/DropZone';
-import { Preview } from './components/Preview';
+import { Placement } from './components/Placement';
 import { DownloadButtons } from './components/DownloadButtons';
 import { decodeFile } from './lib/decode';
-import { buildWidget, fitToFrame, type BuiltWidget } from './lib/pipeline';
+import { fitToFrame, packageWidget, prepareSticker, type PreparedSticker } from './lib/pipeline';
+import { DEFAULT_PLACE, clampPlace, type Place } from './lib/placement';
 import { MAX_FRAMES } from './lib/sheet';
 import { encodePngInBrowser, nextPaint } from './lib/browser';
 import type { Frame } from './lib/types';
@@ -12,11 +13,13 @@ import type { Frame } from './lib/types';
 type State =
   | { kind: 'idle' }
   | { kind: 'busy'; filename: string }
-  | { kind: 'ready'; filename: string; frames: Frame[]; widget: BuiltWidget }
+  | { kind: 'ready'; filename: string; frames: Frame[]; sticker: PreparedSticker }
   | { kind: 'error'; message: string };
 
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const [place, setPlace] = useState<Place>(DEFAULT_PLACE);
+  const widget = useMemo(() => (state.kind === 'ready' ? packageWidget(state.sticker, place) : null), [state, place]);
 
   async function handleFile(file: File) {
     setState({ kind: 'busy', filename: file.name });
@@ -24,8 +27,9 @@ export default function App() {
     try {
       const frames = await decodeFile(file, { maxFrames: MAX_FRAMES, map: fitToFrame });
       const sourceBytes = new Uint8Array(await file.arrayBuffer());
-      const widget = await buildWidget({ frames, filename: file.name, sourceBytes, encodePng: encodePngInBrowser });
-      setState({ kind: 'ready', filename: file.name, frames, widget });
+      const sticker = await prepareSticker({ frames, filename: file.name, sourceBytes, encodePng: encodePngInBrowser });
+      setPlace((p) => clampPlace(p, sticker.meta.frameW / sticker.meta.frameH));
+      setState({ kind: 'ready', filename: file.name, frames, sticker });
     } catch (e) {
       setState({ kind: 'error', message: e instanceof Error ? e.message : 'Something went wrong reading that file.' });
     }
@@ -46,13 +50,13 @@ export default function App() {
 
         {state.kind === 'busy' && <p className="status" role="status">Working on {state.filename}…</p>}
         {state.kind === 'error' && <p className="error" role="alert">{state.message}</p>}
-        {state.kind === 'ready' && (
+        {state.kind === 'ready' && widget && (
           <>
-            <Preview frames={state.frames} />
+            <Placement frames={state.frames} place={place} onChange={setPlace} />
             <p className="meta" data-testid="meta">
-              {state.widget.name} · {state.widget.meta.delays.length} frame{state.widget.meta.delays.length === 1 ? '' : 's'}
+              {widget.name} · {widget.meta.delays.length} frame{widget.meta.delays.length === 1 ? '' : 's'}
             </p>
-            <DownloadButtons widget={state.widget} />
+            <DownloadButtons widget={widget} />
           </>
         )}
       </section>

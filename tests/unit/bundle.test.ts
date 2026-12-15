@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
 import { checkLimits, makeZip, makeWidgetFiles, LIMITS } from '../../src/lib/widget/bundle';
 
-const meta = { cols: 2, rows: 1, frameW: 10, frameH: 20, delays: [100, 300] };
+const meta = { cols: 2, rows: 1, frameW: 10, frameH: 20, delays: [100, 300], place: { x: 0.25, y: 0.5, h: 0.3 } };
 const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
 
 describe('makeWidgetFiles', () => {
@@ -15,6 +15,10 @@ describe('makeWidgetFiles', () => {
   it('writes a parseable manifest and sprite meta', () => {
     expect(JSON.parse(strFromU8(files['widget.json'])).id).toBe('maker.cat-abc123');
     expect(JSON.parse(strFromU8(files['assets/sprite.json']))).toEqual(meta);
+  });
+  it('ships the real runtime CSS (not an empty file)', () => {
+    expect(strFromU8(files['style.css'])).toMatch(/#sticker\s*\{[^}]*position:\s*fixed/);
+    expect(strFromU8(files['main.js'])).toMatch(/nfsu2Widget/);
   });
   it('never references external URLs or network APIs', () => {
     for (const name of ['index.html', 'main.js', 'style.css']) {

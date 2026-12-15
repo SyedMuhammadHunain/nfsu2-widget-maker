@@ -20,13 +20,13 @@ describe('makeManifest', () => {
     expect(long.description.length).toBeLessThanOrEqual(160);
     expect(long.author.length).toBeLessThanOrEqual(48);
   });
-  it('offers pos (default right-mid) and size (default m)', () => {
+  it('defaults pos and size to what the player chose on the website, presets still available', () => {
     const pos = m.settings.find((s) => s.key === 'pos')!;
     const size = m.settings.find((s) => s.key === 'size')!;
-    expect(pos.default).toBe('right-mid');
-    expect(pos.options!.map((o) => o.value)).toEqual(POSITIONS.map((p) => p.value));
-    expect(size.default).toBe('m');
-    expect(size.options!.map((o) => o.value)).toEqual(['s', 'm', 'l']);
+    expect(pos.default).toBe('custom');
+    expect(pos.options!.map((o) => o.value)).toEqual(['custom', ...POSITIONS.map((p) => p.value)]);
+    expect(size.default).toBe('custom');
+    expect(size.options!.map((o) => o.value)).toEqual(['custom', 's', 'm', 'l']);
   });
   it('has one Alt toggle hotkey', () => {
     expect(m.hotkeys).toEqual([{ id: 'toggle', label: 'Show / hide', default: 'Alt+J' }]);

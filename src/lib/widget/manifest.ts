@@ -39,10 +39,14 @@ export function makeManifest({ id, name }: { id: string; name: string }): Manife
     showWhenHudHidden: false,
     capabilities: [],
     settings: [
-      { key: 'pos', label: 'Position', type: 'select', default: 'right-mid', options: POSITIONS },
       {
-        key: 'size', label: 'Size', type: 'select', default: 'm',
+        key: 'pos', label: 'Position', type: 'select', default: 'custom',
+        options: [{ value: 'custom', label: 'Where I placed it on the website' }, ...POSITIONS],
+      },
+      {
+        key: 'size', label: 'Size', type: 'select', default: 'custom',
         options: [
+          { value: 'custom', label: 'Size I chose on the website' },
           { value: 's', label: 'Small' },
           { value: 'm', label: 'Medium' },
           { value: 'l', label: 'Large' },

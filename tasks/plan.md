@@ -137,6 +137,34 @@ GIFs (e.g. Happy Chibi). Confirm that it shows, animates at the right speed,
 hides on the menu, and that `pos`, `size` and Alt+J work. T5 does not start
 until it works in game.
 
+### T4b: Placement and size on the website (added after Checkpoint A)
+
+Why: two stickers made on the site both landed above the speedometer, on top of
+each other (user's screenshots, 2026-12-15).
+
+- `placement.ts` (pure):
+  - `DEFAULT_PLACE`;
+  - `clampPlace(place, stickerAspect, screenAspect)`, which keeps the sticker
+    fully on screen and h within 0.08–0.40;
+  - `nudge`.
+- `Placement.tsx`: a 16:9 mock screen with the minimap and speedometer marked.
+  The sticker can be dragged with the pointer or moved with the arrow keys, and
+  a size slider sits below it.
+- Manifest: `pos` and `size` default to `custom`, and the presets stay
+  available.
+- `sprite.json` gains `place`.
+- Runtime: `custom` uses `place` and clamps to the real picture.
+
+Acceptance:
+- Unit tests for clamp/nudge/manifest/meta.
+- Runtime test: a custom place lands at the expected pixels, and the presets
+  still override it.
+- E2E: dragging the sticker and moving the size slider changes the `place` in
+  the downloaded zip.
+
+Files: src/lib/placement.ts, src/components/Placement.tsx, manifest.ts,
+bundle.ts, widget-runtime/main.js, App.tsx/App.css, tests.
+
 ### T5: Transparent checkbox
 
 `background.ts`: `removeBackground(frames, tol=32)`:

@@ -43,23 +43,26 @@
     var H = innerHeight || 1080;
     var rect = layout && layout.rect && layout.rect.length === 4 ? layout.rect : [0, 0, 1, 1];
     var px = rect[0] * W, py = rect[1] * H, pw = rect[2] * W, ph = rect[3] * H;
-    var h = Math.round(ph * (SIZES[settings.size] || SIZES.m));
+    var place = meta.place || { x: 0.92, y: 0.45, h: 0.18 };
+    var share = settings.size === 'custom' || !SIZES[settings.size] ? place.h : SIZES[settings.size];
+    var h = Math.round(ph * share);
     var w = Math.round(h * aspect);
     var m = Math.round(ph * 0.03);
-    var clampX = function (x) { return Math.round(Math.min(Math.max(x, px + m), px + pw - w - m)); };
-    var clampY = function (y) { return Math.round(Math.min(Math.max(y, py + m), py + ph - h - m)); };
+    var mm = settings.pos === 'custom' || !settings.pos ? 0 : m;
+    var clampX = function (x) { return Math.round(Math.min(Math.max(x, px + mm), px + pw - w - mm)); };
+    var clampY = function (y) { return Math.round(Math.min(Math.max(y, py + mm), py + ph - h - mm)); };
     var left = px + m, right = px + pw - w - m, center = px + (pw - w) / 2;
     var top = py + m, bottom = py + ph - h - m;
     var p;
     switch (settings.pos) {
+      case 'right-mid': p = [right, py + ph * 0.6 - h - m]; break;
       case 'left-mid': p = [left, py + ph * 0.66 - h - m]; break;
       case 'top-left': p = [left, top]; break;
       case 'top-center': p = [center, top]; break;
       case 'top-right': p = [right, py + ph * 0.2]; break;
       case 'bottom-left': p = [left, bottom]; break;
       case 'bottom-right': p = [right, bottom]; break;
-      case 'right-mid':
-      default: p = [right, py + ph * 0.6 - h - m];
+      default: p = [px + place.x * pw - w / 2, py + place.y * ph - h / 2]; // 'custom'
     }
     el.style.width = w + 'px';
     el.style.height = h + 'px';

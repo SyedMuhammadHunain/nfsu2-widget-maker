@@ -4,7 +4,8 @@ Source spec: SPEC.md · Plan: tasks/plan.md
 - [x] T2: Widget package: ids, manifest, runtime template, zip + limits, runtime test
 - [x] T3: Frames → sheet: thin, scale, grid layout, PNG
 - [x] T4: Page MVP: drop → decode → preview → download zip
-- [ ] ⏸ Checkpoint A: user installs a generated zip in game
+- [x] ⏸ Checkpoint A: user installs a generated zip in game — works; two stickers overlap → T4b
+- [x] T4b: Placement + size on the website (drag on a mock game screen, size slider)
 - [ ] T5: "Make background transparent" checkbox (edge flood-fill)
 - [ ] T6: Single `.html` download
 - [ ] T7: E2E suite, error UX, footer, a11y

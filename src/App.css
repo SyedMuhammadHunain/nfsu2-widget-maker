@@ -17,9 +17,22 @@ h1 { font-size: 1.8rem; margin: 0 0 8px; letter-spacing: -0.01em; }
 .check input { width: 18px; height: 18px; accent-color: #5aa9ff; }
 .soon { color: #6f778a; font-weight: 400; }
 
-.preview { display: grid; place-items: center; min-height: 240px; border-radius: 12px; padding: 16px;
-  background: radial-gradient(120% 80% at 50% 100%, #2b3242 0%, #11141b 60%), #11141b; }
-.preview canvas { max-width: 100%; max-height: 260px; }
+.placement { display: grid; gap: 8px; }
+.screen { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; touch-action: none;
+  background: linear-gradient(180deg, #232a38 0%, #2c2a2a 55%, #4a4436 100%); border: 1px solid #2f3646; }
+.hud-minimap, .hud-speedo { position: absolute; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid rgba(255,255,255,.18); background: rgba(10,12,16,.35); pointer-events: none; }
+.hud-minimap { left: 2%; bottom: 3%; width: 16%; aspect-ratio: 1; }
+.hud-speedo { right: 2%; bottom: 3%; width: 20%; aspect-ratio: 1; border-color: rgba(90,200,255,.35); }
+.hud-minimap span, .hud-speedo span { font-size: .65rem; color: rgba(255,255,255,.45); }
+.sticker { position: absolute; cursor: grab; touch-action: none; border-radius: 4px; outline-offset: 2px; }
+.sticker:active { cursor: grabbing; }
+.sticker:hover, .sticker:focus-visible { outline: 1px dashed rgba(255,255,255,.6); }
+.sticker canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+.hint { margin: 0; color: #8b93a5; font-size: .85rem; text-align: center; }
+.size-row { display: grid; grid-template-columns: auto 1fr 3.5em; align-items: center; gap: 12px; font-weight: 500; }
+.size-row input { accent-color: #5aa9ff; }
+.size-val { color: #a9afbd; text-align: right; font-variant-numeric: tabular-nums; }
 .meta { margin: -4px 0 0; color: #8b93a5; font-size: .9rem; text-align: center; }
 
 .downloads { display: grid; gap: 10px; }

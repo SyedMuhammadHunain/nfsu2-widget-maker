@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { Frame } from '../lib/types';
 
-/** Plays frames with their own delays on a canvas over a dark, game-like backdrop. */
-export function Preview({ frames }: { frames: Frame[] }) {
+/** Plays frames with their own delays. */
+export function AnimatedCanvas({ frames, testId }: { frames: Frame[]; testId?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -25,9 +25,5 @@ export function Preview({ frames }: { frames: Frame[] }) {
     return () => window.clearTimeout(timer);
   }, [frames]);
 
-  return (
-    <div className="preview" aria-label="Preview of your sticker in game">
-      <canvas ref={ref} data-testid="preview" />
-    </div>
-  );
+  return <canvas ref={ref} data-testid={testId} />;
 }

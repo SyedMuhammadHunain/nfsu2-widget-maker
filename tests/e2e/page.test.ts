@@ -92,6 +92,43 @@ describe('sticker widget maker page', () => {
     expect(JSON.parse(strFromU8(files['assets/sprite.json'])).delays).toEqual([100, 300, 100]);
   });
 
+  it('places the sticker where it is dragged on the mock game screen', async () => {
+    const r = await page.eval<{ sx: number; sy: number; left: number; top: number; width: number; height: number }>(`(() => {
+      const s = document.querySelector('[data-testid="screen"]').getBoundingClientRect();
+      const k = document.querySelector('[data-testid="sticker"]').getBoundingClientRect();
+      return { sx: k.x + k.width / 2, sy: k.y + k.height / 2, left: s.x, top: s.y, width: s.width, height: s.height };
+    })()`);
+    const tx = r.left + r.width * 0.25, ty = r.top + r.height * 0.5;
+    const mouse = (type: string, x: number, y: number) =>
+      page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    await mouse('mousePressed', r.sx, r.sy);
+    for (let i = 1; i <= 10; i++) await mouse('mouseMoved', r.sx + (tx - r.sx) * i / 10, r.sy + (ty - r.sy) * i / 10);
+    await mouse('mouseReleased', tx, ty);
+    const place = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
+    expect(place.x).toBeCloseTo(0.25, 1);
+    expect(place.y).toBeCloseTo(0.5, 1);
+  });
+
+  it('changes the size with the slider', async () => {
+    await page.eval(`(() => {
+      const el = document.querySelector('[data-testid="size"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '30');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    const place = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
+    expect(place.h).toBe(0.3);
+  });
+
+  it('moves the sticker with the arrow keys', async () => {
+    const before = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
+    await page.eval(`document.querySelector('[data-testid="sticker"]').focus()`);
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    }
+    const after = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json'])).place;
+    expect(after.x).toBeCloseTo(before.x + 0.01, 3);
+  });
+
   it('thins a 75-frame GIF to 40 and keeps its total time', async () => {
     await pick('many.gif');
     await waitFor(`/many · 38 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);

@@ -7,7 +7,7 @@ import { launch, serveDir, sleep, type Page } from '../lib/browser';
 import { colourSheet } from '../lib/png';
 import { makeWidgetFiles, type SpriteMeta } from '../../src/lib/widget/bundle';
 
-const meta: SpriteMeta = { cols: 2, rows: 2, frameW: 40, frameH: 50, delays: [100, 300, 100] };
+const meta: SpriteMeta = { cols: 2, rows: 2, frameW: 40, frameH: 50, delays: [100, 300, 100], place: { x: 0.25, y: 0.5, h: 0.3 } };
 const sheet = colourSheet(2, 2, 40, 50, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]]);
 const files = makeWidgetFiles({ id: 'maker.test-000000', name: 'Test', sheetPng: sheet, meta });
 
@@ -73,10 +73,25 @@ describe('generated widget runtime', () => {
     expect(log[2][2]).toBe('0% 100%');
   });
 
-  it('defaults to medium, right side above the speedometer', async () => {
+  it('defaults to the place and size chosen on the website', async () => {
     const b = await box();
-    expect(b.h).toBe(Math.round(746 * 0.18));
+    expect(b.h).toBe(Math.round(746 * 0.3));
     expect(b.w).toBe(Math.round(b.h * 40 / 50));
+    expect(Math.abs(b.x + b.w / 2 - 1536 * 0.25)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.y + b.h / 2 - 746 * 0.5)).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps the website place when only the size preset changes', async () => {
+    await page.eval(`__mock.setSetting('size', 's')`);
+    const b = await box();
+    expect(b.h).toBe(Math.round(746 * 0.12));
+    expect(Math.abs(b.x + b.w / 2 - 1536 * 0.25)).toBeLessThanOrEqual(1);
+  });
+
+  it('right-mid preset sits above the speedometer', async () => {
+    await page.eval(`__mock.setSetting('size', 'm')`);
+    await page.eval(`__mock.setSetting('pos', 'right-mid')`);
+    const b = await box();
     expect(b.x + b.w).toBeGreaterThan(1536 * 0.9);
     expect(b.y + b.h).toBeLessThanOrEqual(746 * 0.6);
   });
