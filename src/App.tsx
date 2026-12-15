@@ -86,7 +86,10 @@ export default function App() {
         )}
       </section>
 
-      <footer>Everything happens in your browser; your images are never uploaded.</footer>
+      <footer>
+        <p>Everything happens in your browser; your images are never uploaded.</p>
+        <p>Use art you're allowed to use. Don't share zips that contain other people's art without their permission.</p>
+      </footer>
     </main>
   );
 }

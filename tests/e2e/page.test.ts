@@ -1,6 +1,6 @@
 // Full page flow against the production build: pick a file → preview → download zip.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
@@ -17,9 +17,10 @@ let page: Page;
 let downloads: string;
 
 async function pick(file: string) {
+  const path = file.startsWith('/') ? file : join(FIX, file);
   const doc = await page.send('DOM.getDocument') as { root: { nodeId: number } };
   const q = await page.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '[data-testid="file-input"]' }) as { nodeId: number };
-  await page.send('DOM.setFileInputFiles', { nodeId: q.nodeId, files: [join(FIX, file)] });
+  await page.send('DOM.setFileInputFiles', { nodeId: q.nodeId, files: [path] });
 }
 
 async function waitFor(expr: string, ms = 8000) {
@@ -194,6 +195,65 @@ describe('sticker widget maker page', () => {
   it('accepts a still PNG', async () => {
     await pick('still.png');
     await waitFor(`/still · 1 frame$/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+  });
+
+  it('leaves an already-transparent GIF unchanged with the checkbox on', async () => {
+    await pick('transparent.gif');
+    await waitFor(`/transparent · 2 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(`document.querySelector('[data-testid="transparent"]').checked && !document.querySelector('[role="status"]')`);
+    await sleep(100);
+    const px = (x: number, y: number) => page.eval<number[]>(
+      `Array.from(document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(${x}, ${y}, 1, 1).data)`);
+    expect((await px(0, 0))[3]).toBe(0);
+    expect(await px(10, 10)).toEqual([0, 0, 255, 255]);
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(`!document.querySelector('[role="status"]')`);
+  });
+
+  it('explains when the file is over 15 MB', async () => {
+    const big = join(downloads, 'huge.gif');
+    const bytes = new Uint8Array(15 * 1024 * 1024 + 10);
+    bytes.set([71, 73, 70, 56, 57, 97]);
+    writeFileSync(big, bytes);
+    await pick(big);
+    await waitFor(`!!document.querySelector('.error')`);
+    expect(await page.eval<string>(`document.querySelector('.error').textContent`)).toMatch(/over 15 MB/);
+    rmSync(big);
+  });
+
+  it('recovers from an error with the next file', async () => {
+    await pick('white-bg.gif');
+    await waitFor(`/white-bg · 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    expect(await page.eval<boolean>(`!!document.querySelector('.error')`)).toBe(false);
+  });
+
+  it('shows the art permission note in the footer', async () => {
+    expect(await page.eval<string>(`document.querySelector('footer').textContent`))
+      .toMatch(/Use art you're allowed to use\. Don't share zips that contain other people's art without their permission\./);
+  });
+
+  it('labels every control', async () => {
+    const labels = await page.eval<string[]>(`['file-input', 'transparent', 'size'].map((t) => {
+      const el = document.querySelector('[data-testid="' + t + '"]');
+      return el.labels && el.labels[0] ? el.labels[0].textContent.trim() : '';
+    })`);
+    expect(labels.every((l) => l.length > 0)).toBe(true);
+    expect(await page.eval<string>(`document.querySelector('[data-testid="sticker"]').getAttribute('aria-label')`)).toMatch(/arrow keys/);
+  });
+
+  it('reaches the file picker first with Tab on a fresh page', async () => {
+    const loaded = page.send('Page.reload');
+    await loaded;
+    await waitFor(`!!document.querySelector('[data-testid="file-input"]')`);
+    await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    expect(await page.eval<string>(`document.activeElement.dataset.testid`)).toBe('file-input');
+  });
+
+  it('has a page title and description', async () => {
+    expect(await page.eval<string>('document.title')).toBe('NFSU2 Sticker Widget Maker');
+    expect(await page.eval<string>(`document.querySelector('meta[name=description]').content`)).toMatch(/widget/);
   });
 
   it('logs no errors', () => {

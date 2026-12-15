@@ -8,6 +8,6 @@ Source spec: SPEC.md · Plan: tasks/plan.md
 - [x] T4b: Placement + size on the website (drag on a mock game screen, size slider)
 - [x] T5: "Make background transparent" checkbox (edge flood-fill)
 - [x] T6: Single `.html` download
-- [ ] T7: E2E suite, error UX, footer, a11y
+- [x] T7: E2E suite, error UX, footer, a11y
 - [ ] ⏸ Checkpoint B: user reviews page + in-game test
 - [ ] T8: Vercel deploy (after account confirmed) + GitHub auto-deploy, live E2E
