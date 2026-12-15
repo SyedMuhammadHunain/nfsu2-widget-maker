@@ -201,8 +201,9 @@ export function thinFrames(frames: Frame[], max = 40): Frame[] {
     assets.
   - Enforce size limits before any download.
 - **Ask first:**
-  - Adding any runtime dependency beyond react, react-dom, gifuct-js and
-    fflate, or dev tooling beyond vite, typescript, vitest, eslint and their
+  - Adding any runtime dependency beyond react, react-dom, gifuct-js,
+    fflate and the self-hosted fonts `@fontsource/bowlby-one-sc` and
+    `@fontsource/sofia-sans` (approved 2026-12-15; never a font CDN), or dev tooling beyond vite, typescript, vitest, eslint and their
     type/plugin packages (`@types/*`, `typescript-eslint`, `@vitejs/plugin-react`).
   - Changing the repo's visibility.
   - Changing Vercel project or domain settings.

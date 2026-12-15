@@ -13,6 +13,8 @@
     "e2e": "vite build && vitest run --config vitest.e2e.config.ts"
   },
   "dependencies": {
+    "@fontsource/bowlby-one-sc": "^5.3.1",
+    "@fontsource/sofia-sans": "^5.3.1",
     "fflate": "^0.8.4",
     "gifuct-js": "^2.1.2",
     "react": "^19.3.1",
