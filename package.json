@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint . && tsc --noEmit",
-    "test:runtime": "vitest run --config vitest.runtime.config.ts"
+    "test:runtime": "vitest run --config vitest.runtime.config.ts",
+    "e2e": "vite build && vitest run --config vitest.e2e.config.ts"
   },
   "dependencies": {
     "fflate": "^0.8.4",

@@ -1,5 +1,36 @@
-:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111318; color: #e8eaf0; }
+:root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f1116; color: #e8eaf0; }
 body { margin: 0; }
-.page { max-width: 640px; margin: 0 auto; padding: 48px 20px; }
-h1 { font-size: 1.8rem; margin: 0 0 8px; }
-.lead { color: #a9afbd; margin: 0 0 32px; }
+.page { max-width: 640px; margin: 0 auto; padding: 48px 20px 32px; }
+h1 { font-size: 1.8rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+.lead { color: #a9afbd; margin: 0 0 28px; line-height: 1.5; }
+.card { background: #171a22; border: 1px solid #262b37; border-radius: 16px; padding: 20px; display: grid; gap: 16px; }
+
+.drop { display: grid; place-items: center; gap: 6px; text-align: center; min-height: 200px; padding: 20px;
+  border: 2px dashed #3a4152; border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+.drop.compact { min-height: 0; padding: 14px; }
+.drop:hover, .drop.over, .drop:focus-within { border-color: #5aa9ff; background: #1b2230; }
+.drop-title { font-weight: 600; font-size: 1.05rem; }
+.drop-hint { color: #8b93a5; font-size: .9rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.check { display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: #5aa9ff; }
+.soon { color: #6f778a; font-weight: 400; }
+
+.preview { display: grid; place-items: center; min-height: 240px; border-radius: 12px; padding: 16px;
+  background: radial-gradient(120% 80% at 50% 100%, #2b3242 0%, #11141b 60%), #11141b; }
+.preview canvas { max-width: 100%; max-height: 260px; }
+.meta { margin: -4px 0 0; color: #8b93a5; font-size: .9rem; text-align: center; }
+
+.downloads { display: grid; gap: 10px; }
+button.primary { font: inherit; font-weight: 600; padding: 12px 16px; border-radius: 10px; border: 0; cursor: pointer;
+  background: #5aa9ff; color: #0b0d12; }
+button.primary:hover { background: #7cbaff; }
+button.primary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.size { font-weight: 400; opacity: .7; margin-left: 6px; }
+.install { margin: 0; color: #a9afbd; font-size: .9rem; line-height: 1.5; }
+kbd { background: #262b37; border-radius: 4px; padding: 1px 5px; font-size: .85em; }
+
+.status { margin: 0; color: #a9afbd; }
+.error { margin: 0; color: #ff8a8a; }
+footer { margin-top: 20px; color: #6f778a; font-size: .85rem; text-align: center; }
