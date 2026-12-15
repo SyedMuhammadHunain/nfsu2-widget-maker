@@ -252,6 +252,32 @@ describe('sticker widget maker page', () => {
     await clearAll();
   });
 
+  it('ends up consistent when the checkbox is clicked twice quickly', async () => {
+    await addAndWait(3, 'white-bg.gif', 'white-bg.gif', 'white-bg.gif');
+    await page.eval(`(() => { const c = document.querySelector('[data-testid="transparent"]'); c.click(); })()`);
+    await sleep(30);
+    await page.eval(`(() => { const c = document.querySelector('[data-testid="transparent"]'); c.disabled = false; c.click(); })()`);
+    await sleep(200);
+    await waitFor(idle);
+    await sleep(100);
+    expect(await page.eval<boolean>(`document.querySelector('[data-testid="transparent"]').checked`)).toBe(false);
+    for (const n of [0, 1, 2]) expect(await alpha(n, 0, 0)).toBe(255);
+  });
+
+  it('does not bring back a sticker removed while backgrounds are being cleared', async () => {
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await page.eval(`document.querySelectorAll('[data-testid="remove-sticker"]')[2].click()`);
+    await sleep(200);
+    await waitFor(idle);
+    await sleep(100);
+    expect(await count('sticker')).toBe(2);
+    for (const n of [0, 1]) expect(await alpha(n, 0, 0)).toBe(0);
+    expect(stickersIn(await downloadZip()).length).toBe(2);
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(idle);
+    await clearAll();
+  });
+
   it('uses the last checkbox choice for new files', async () => {
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
     await waitFor(idle);
