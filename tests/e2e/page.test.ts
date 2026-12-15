@@ -92,7 +92,7 @@ beforeAll(async () => {
   if (!BASE && !existsSync(join(DIST, 'index.html'))) throw new Error('Run `npm run build` first');
   let url = BASE;
   if (!url) {
-    const s = await serveDir(DIST, { 'favicon.ico': new Uint8Array() });
+    const s = await serveDir(DIST);
     server = s.server; url = s.url;
   }
   downloads = mkdtempSync(join(tmpdir(), 'wm-dl-'));

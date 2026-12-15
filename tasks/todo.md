@@ -10,4 +10,4 @@ Source spec: SPEC.md · Plan: tasks/plan.md
 - [x] T6: Single `.html` download
 - [x] T7: E2E suite, error UX, footer, a11y
 - [ ] ⏸ Checkpoint B: user reviews page + in-game test
-- [ ] T8: Vercel deploy (after account confirmed) + GitHub auto-deploy, live E2E
+- [x] T8: Vercel deploy + GitHub auto-deploy, live E2E — https://nfsu2-widget-maker.vercel.app (2026-12-15)
