@@ -53,8 +53,8 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
    - It is hidden outside the world and in menus or pause:
      `c.car && c.state.world && !c.state.menu`.
    - In-game settings:
-     - `pos`: right above speedometer (default), bottom-left, bottom-right,
-       top-left, top-right, centre-left or centre-right.
+     - `pos`: right above speedometer (default), left above minimap, top-left,
+       top-centre, top-right, bottom-left or bottom-right.
      - `size`: S, M (default) or L.
    - Hotkey: Alt+J toggles it.
    - Feeds: `["car"]` only. No audio, no music, no fetch and no external URLs.
@@ -179,8 +179,9 @@ export function thinFrames(frames: Frame[], max = 40): Frame[] {
     assets.
   - Enforce size limits before any download.
 - **Ask first:**
-  - Adding any dependency beyond react, vite, typescript, gifuct-js, fflate,
-    vitest and eslint.
+  - Adding any runtime dependency beyond react, react-dom, gifuct-js and
+    fflate, or dev tooling beyond vite, typescript, vitest, eslint and their
+    type/plugin packages (`@types/*`, `typescript-eslint`, `@vitejs/plugin-react`).
   - Changing the repo's visibility.
   - Changing Vercel project or domain settings.
   - Adding analytics or server code.

@@ -1,7 +1,7 @@
 Source spec: SPEC.md · Plan: tasks/plan.md
 
 - [x] T1: Scaffold (Vite + React + TS), tooling, public GitHub repo, first push
-- [ ] T2: Widget package: ids, manifest, runtime template, zip + limits, runtime test
+- [x] T2: Widget package: ids, manifest, runtime template, zip + limits, runtime test
 - [ ] T3: Frames → sheet: thin, scale, grid layout, PNG
 - [ ] T4: Page MVP: drop → decode → preview → download zip
 - [ ] ⏸ Checkpoint A: user installs a generated zip in game
