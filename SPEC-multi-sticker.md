@@ -37,8 +37,11 @@ See `SPEC.md` §1–§9:
    mock game screen together.
    - Dragging a sticker or clicking it selects it.
    - Arrow keys move the focused sticker.
-   - The **Size** slider and the **Make background transparent** checkbox
-     apply to the selected sticker only. Each sticker keeps its own setting.
+   - The **Size** slider applies to the selected sticker only.
+   - **Make background transparent** is one checkbox for all stickers (changed
+     2026-12-15 after the user's review): every sticker with a plain
+     background loses it, already-transparent stickers stay unchanged, and new
+     files follow the checkbox.
 4. **Starting places.** A new sticker is placed so it doesn't land exactly on
    the others. It starts at the default place, moves left by its own width for
    each sticker already there, wraps to the row above when the screen runs out,
@@ -75,7 +78,8 @@ See `SPEC.md` §1–§9:
 - [ ] Picking 3 GIFs at once gives 3 thumbnails in the queue and 3 stickers on
       the screen.
 - [ ] Dragging sticker 2 moves only sticker 2. The slider changes only the
-      selected sticker, and the checkbox reprocesses only the selected one.
+      selected sticker. The checkbox clears every background and leaves
+      transparent stickers alone.
 - [ ] Remove takes a sticker off the queue and off the screen. When the queue
       is empty, the empty state comes back.
 - [ ] The downloaded zip has N sheets and N `stickers` entries with the places

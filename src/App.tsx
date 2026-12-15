@@ -47,20 +47,18 @@ export default function App() {
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const [transparentDefault, setTransparentDefault] = useState(false);
+  const [transparent, setTransparent] = useState(false);
 
   // the latest list for handlers and queued jobs; every change goes through commit()
   const itemsRef = useRef<Item[]>([]);
   const commit = (list: Item[]) => { itemsRef.current = list; setItems(list); };
-  // the checkbox value new files get
+  // the checkbox, for queued jobs: it applies to every sticker and to new files
   const transparentRef = useRef(false);
   const nextKey = useRef(1);
   const work = useRef<Promise<void>>(Promise.resolve());
   /** Runs jobs one after another so files and checkbox changes never race. */
   const enqueue = (job: () => Promise<void>) => { work.current = work.current.then(job, job); };
 
-  const current = items.find((i) => i.key === selected) ?? null;
-  const transparent = current ? current.transparent : transparentDefault;
 
   // Packaging every sticker on every drag step is heavy; sizes and limits follow once it settles.
   const settled = useSettled(items, 150);
@@ -98,31 +96,29 @@ export default function App() {
     });
   }
 
+  /** One checkbox for all: stickers with a plain background lose it; transparent ones stay as they are. */
   function toggleTransparent(on: boolean) {
-    setTransparentDefault(on);
+    setTransparent(on);
     transparentRef.current = on;
-    const target = current;
-    if (!target) return;
-    commit(itemsRef.current.map((i) => (i.key === target.key ? { ...i, transparent: on } : i)));
     enqueue(async () => {
-      setBusy(target.file.name);
-      await nextPaint();
-      try {
-        const { frames, sticker } = await makeSticker(target.file, target.source, on);
-        commit(itemsRef.current.map((i) => (i.key === target.key
-          ? { ...i, frames, sticker, transparent: on, place: clampPlace(i.place, aspectOf(sticker)) }
-          : i)));
-      } catch (e) {
-        setErrors([message(e)]);
+      const errs: string[] = [];
+      for (const target of itemsRef.current) {
+        if (transparentRef.current !== on) return; // toggled again meanwhile; that job redoes the rest
+        if (target.transparent === on || !itemsRef.current.some((i) => i.key === target.key)) continue;
+        setBusy(target.file.name);
+        await nextPaint();
+        try {
+          const { frames, sticker } = await makeSticker(target.file, target.source, on);
+          commit(itemsRef.current.map((i) => (i.key === target.key
+            ? { ...i, frames, sticker, transparent: on, place: clampPlace(i.place, aspectOf(sticker)) }
+            : i)));
+        } catch (e) {
+          errs.push(`${target.file.name}: ${message(e)}`);
+        }
       }
       setBusy(null);
+      setErrors(errs);
     });
-  }
-
-  function select(key: number) {
-    setSelected(key);
-    const item = itemsRef.current.find((i) => i.key === key);
-    if (item) { setTransparentDefault(item.transparent); transparentRef.current = item.transparent; }
   }
 
   function remove(key: number) {
@@ -152,7 +148,7 @@ export default function App() {
             <Queue
               entries={items.map((i) => ({ key: i.key, name: i.sticker.name, frames: i.frames, frameCount: i.sticker.meta.delays.length }))}
               selected={selected}
-              onSelect={select}
+              onSelect={setSelected}
               onRemove={remove}
             />
           )}
@@ -168,7 +164,7 @@ export default function App() {
             <span className="check-text">
               Make background transparent
               <span className="soon">
-                {current ? `for ${current.sticker.name}; ` : ''}removes the plain background around the edges
+                for every sticker with a plain background around the edges; ones that are already transparent stay as they are
               </span>
             </span>
           </label>
@@ -194,7 +190,7 @@ export default function App() {
             ? <Placement
                 stickers={items.map((i) => ({ key: i.key, name: i.sticker.name, frames: i.frames, place: i.place }))}
                 selected={selected}
-                onSelect={select}
+                onSelect={setSelected}
                 onChange={move}
               />
             : <EmptyStage busy={busy !== null} />}

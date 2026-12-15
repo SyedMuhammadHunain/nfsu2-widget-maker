@@ -222,40 +222,42 @@ describe('sticker widget maker page', () => {
     expect(await page.eval<boolean>(`!!document.querySelector('[data-testid="download-zip"]')`)).toBe(false);
   });
 
-  it('makes the background transparent for the selected sticker only', async () => {
-    await addAndWait(2, 'white-bg.gif', 'white-bg.gif');
+  it('removes the background of every sticker that has one, and leaves transparent ones alone', async () => {
+    await addAndWait(3, 'white-bg.gif', 'transparent.gif', 'white-bg.gif');
     expect(await alpha(0, 0, 0)).toBe(255);
-    expect(await alpha(1, 0, 0)).toBe(255);
-    await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[0].click()`);
+    expect(await alpha(2, 0, 0)).toBe(255);
+    await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[1].click()`);
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
     await waitFor(`document.querySelector('[data-testid="transparent"]').checked && ${idle}`);
     await sleep(100);
     expect(await alpha(0, 0, 0)).toBe(0);
     expect(await alpha(0, 30, 30)).toBe(255);
-    expect(await alpha(1, 0, 0)).toBe(255);
+    expect(await alpha(2, 0, 0)).toBe(0);
+    expect(await alpha(1, 0, 0)).toBe(0);
+    expect(await page.eval<number[]>(
+      `Array.from(document.querySelectorAll('[data-testid="sticker"]')[1].querySelector('canvas').getContext('2d').getImageData(10, 10, 1, 1).data)`)).toEqual([0, 0, 255, 255]);
   });
 
-  it('shows each sticker its own checkbox setting', async () => {
-    await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[1].click()`);
-    expect(await page.eval<boolean>(`document.querySelector('[data-testid="transparent"]').checked`)).toBe(false);
+  it('keeps one checkbox for all stickers whichever is selected', async () => {
     await page.eval(`document.querySelectorAll('[data-testid="queue-select"]')[0].click()`);
     expect(await page.eval<boolean>(`document.querySelector('[data-testid="transparent"]').checked`)).toBe(true);
   });
 
-  it('puts the background back when the checkbox is unticked', async () => {
+  it('puts every background back when the checkbox is unticked', async () => {
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
     await waitFor(`!document.querySelector('[data-testid="transparent"]').checked && ${idle}`);
     await sleep(100);
     expect(await alpha(0, 0, 0)).toBe(255);
+    expect(await alpha(2, 0, 0)).toBe(255);
+    await clearAll();
   });
 
   it('uses the last checkbox choice for new files', async () => {
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
     await waitFor(idle);
-    await addAndWait(3, 'white-bg.gif');
+    await addAndWait(1, 'white-bg.gif');
     await sleep(100);
-    expect(await selectedIndex()).toBe(2);
-    expect(await alpha(2, 0, 0)).toBe(0);
+    expect(await alpha(0, 0, 0)).toBe(0);
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
     await waitFor(idle);
     await clearAll();

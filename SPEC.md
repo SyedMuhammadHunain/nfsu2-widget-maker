@@ -91,7 +91,8 @@ timing, as on Giphy or wherever it came from. It does **not** react to music.
 11. **Several stickers in one widget (added 2026-12-15, from
    `SPEC-multi-sticker.md`):** the player can pick up to 8 files at once or one
    by one. They show in a queue under the drop area and all together on the
-   game screen. Each sticker keeps its own place, size and transparent setting.
+   game screen. Each sticker keeps its own place and size; the transparent
+   checkbox applies to all of them (transparent ones stay as they are).
    The download is one widget holding them all.
 10. **One-line footer:** "Use art you're allowed to use. Don't share zips that
    contain other people's art without their permission."
