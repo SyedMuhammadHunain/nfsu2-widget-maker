@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { APP_TITLE } from './constants';
 import { DropZone } from './components/DropZone';
-import { Placement } from './components/Placement';
+import { EmptyStage, Placement } from './components/Placement';
 import { DownloadButtons } from './components/DownloadButtons';
 import { decodeFile } from './lib/decode';
 import { fitToWork, packageWidget, prepareSticker, processFrames, type PreparedSticker } from './lib/pipeline';
@@ -53,43 +53,56 @@ export default function App() {
     if (state.kind === 'ready') void build(state.file, state.source, on);
   }
 
+  const frameCount = widget ? widget.meta.delays.length : 0;
+
   return (
-    <main className="page">
-      <h1>{APP_TITLE}</h1>
-      <p className="lead">Drop a sticker or GIF and get a widget for Underground 2 Revived. It plays at its own speed on your HUD.</p>
+    <div className="app">
+      <header className="topbar">
+        <h1>{APP_TITLE}</h1>
+        <p className="lead">Drop a sticker or GIF and get a widget for Underground 2 Revived. It plays at its own speed on your HUD.</p>
+      </header>
 
-      <section className="card">
-        <DropZone onFile={handleFile} compact={state.kind === 'ready'} />
+      <main className="workspace">
+        <section className="panel" aria-label="Your sticker">
+          <DropZone onFile={handleFile} compact={state.kind === 'ready'} />
 
-        <label className="check">
-          <input
-            type="checkbox"
-            data-testid="transparent"
-            checked={transparent}
-            disabled={state.kind === 'busy'}
-            onChange={(e) => toggleTransparent(e.target.checked)}
-          />
-          Make background transparent
-          <span className="soon">removes the plain colour around the edges</span>
-        </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              data-testid="transparent"
+              checked={transparent}
+              disabled={state.kind === 'busy'}
+              onChange={(e) => toggleTransparent(e.target.checked)}
+            />
+            <span className="check-text">
+              Make background transparent
+              <span className="soon">removes the plain background around the edges</span>
+            </span>
+          </label>
 
-        {state.kind === 'busy' && <p className="status" role="status">Working on {state.filename}…</p>}
-        {state.kind === 'error' && <p className="error" role="alert">{state.message}</p>}
-        {state.kind === 'ready' && widget && (
-          <>
-            <Placement frames={state.frames} place={place} onChange={setPlace} />
-            <p className="meta" data-testid="meta">
-              {widget.name} · {widget.meta.delays.length} frame{widget.meta.delays.length === 1 ? '' : 's'}
-            </p>
-            <DownloadButtons widget={widget} />
-          </>
-        )}
-      </section>
+          {state.kind === 'busy' && <p className="status" role="status">Working on {state.filename}…</p>}
+          {state.kind === 'error' && <p className="error" role="alert">{state.message}</p>}
+          {state.kind === 'ready' && widget && (
+            <>
+              <p className="meta" data-testid="meta">
+                <span className="meta-name">{widget.name}</span>, {frameCount} frame{frameCount === 1 ? '' : 's'}
+              </p>
+              <DownloadButtons widget={widget} />
+            </>
+          )}
+        </section>
 
-      <footer>
+        <section className="stage" aria-label="Where it appears in game">
+          {state.kind === 'ready'
+            ? <Placement frames={state.frames} place={place} onChange={setPlace} />
+            : <EmptyStage busy={state.kind === 'busy'} />}
+        </section>
+      </main>
+
+      <footer className="footer">
         <p>Everything happens in your browser; your images are never uploaded.</p>
         <p>Use art you're allowed to use. Don't share zips that contain other people's art without their permission.</p>
       </footer>
-    </main>
+    </div>
   );
 }

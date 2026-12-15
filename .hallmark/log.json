@@ -1,0 +1,26 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "sticker",
+  "axes": "light/display-heavy/chromatic-magenta",
+  "hero": "none (app screen)",
+  "nav": "top bar: tool name and one line",
+  "footer": "dashed rule, two notes",
+  "imagery": "the user-dropped sticker on a mock game screen",
+  "photos": [],
+  "entry": "src/App.tsx",
+  "sections": [
+   "topbar",
+   "panel: drop, transparent, meta, downloads",
+   "stage: game screen with drag and size",
+   "footer"
+  ],
+  "signature": "the die-cut game screen with the sticker dragged onto the HUD",
+  "waived": [],
+  "prompt": "a tool where racing-game players turn a sticker or GIF into an in-game HUD widget",
+  "date": "2026-12-15"
+ }
+]

@@ -25,7 +25,7 @@ export function DropZone({ onFile, compact }: { onFile: (file: File) => void; co
         onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }}
       />
       <span className="drop-title">{compact ? 'Drop another sticker or click to choose' : 'Drop your sticker or GIF here'}</span>
-      {!compact && <span className="drop-hint">or click to choose · GIF, PNG, JPG or WebP · up to 15 MB</span>}
+      {!compact && <span className="drop-hint">or click to choose. GIF, PNG, JPG or WebP, up to 15&nbsp;MB.</span>}
     </label>
   );
 }

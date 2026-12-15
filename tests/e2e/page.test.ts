@@ -82,7 +82,7 @@ describe('sticker widget maker page', () => {
       await sleep(50);
     }
     expect(seen.size).toBe(3);
-    expect(await page.eval<string>(`document.querySelector('[data-testid="meta"]').textContent`)).toMatch(/white-bg · 3 frames/);
+    expect(await page.eval<string>(`document.querySelector('[data-testid="meta"]').textContent`)).toMatch(/white-bg, 3 frames/);
   });
 
   it('downloads an installable zip', async () => {
@@ -144,7 +144,7 @@ describe('sticker widget maker page', () => {
 
   it('makes a white background transparent when the checkbox is ticked', async () => {
     await pick('white-bg.gif');
-    await waitFor(`/white-bg · 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    await waitFor(`/white-bg, 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
     const alpha = (x: number, y: number) => page.eval<number>(
       `document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(${x}, ${y}, 1, 1).data[3]`);
     expect(await alpha(0, 0)).toBe(255);
@@ -180,7 +180,7 @@ describe('sticker widget maker page', () => {
 
   it('thins a 75-frame GIF to 40 and keeps its total time', async () => {
     await pick('many.gif');
-    await waitFor(`/many · 38 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    await waitFor(`/many, 38 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
     const meta = JSON.parse(strFromU8((await downloadZip())['assets/sprite.json']));
     expect(meta.delays.length).toBeLessThanOrEqual(40);
     expect(meta.delays.reduce((a: number, b: number) => a + b, 0)).toBe(3000);
@@ -194,12 +194,12 @@ describe('sticker widget maker page', () => {
 
   it('accepts a still PNG', async () => {
     await pick('still.png');
-    await waitFor(`/still · 1 frame$/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    await waitFor(`/still, 1 frame$/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
   });
 
   it('leaves an already-transparent GIF unchanged with the checkbox on', async () => {
     await pick('transparent.gif');
-    await waitFor(`/transparent · 2 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    await waitFor(`/transparent, 2 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
     await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
     await waitFor(`document.querySelector('[data-testid="transparent"]').checked && !document.querySelector('[role="status"]')`);
     await sleep(100);
@@ -224,7 +224,7 @@ describe('sticker widget maker page', () => {
 
   it('recovers from an error with the next file', async () => {
     await pick('white-bg.gif');
-    await waitFor(`/white-bg · 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    await waitFor(`/white-bg, 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
     expect(await page.eval<boolean>(`!!document.querySelector('.error')`)).toBe(false);
   });
 

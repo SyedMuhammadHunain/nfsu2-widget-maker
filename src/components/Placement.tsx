@@ -34,8 +34,7 @@ export function Placement({ frames, place, onChange }: { frames: Frame[]; place:
   return (
     <div className="placement">
       <div className="screen" ref={screenRef} data-testid="screen">
-        <div className="hud-minimap" aria-hidden="true"><span>minimap</span></div>
-        <div className="hud-speedo" aria-hidden="true"><span>speedometer</span></div>
+        <Hud />
         <div
           className="sticker"
           data-testid="sticker"
@@ -71,6 +70,27 @@ export function Placement({ frames, place, onChange }: { frames: Frame[]; place:
         />
         <span className="size-val">{Math.round(place.h * 100)}%</span>
       </label>
+    </div>
+  );
+}
+
+function Hud() {
+  return (
+    <>
+      <div className="hud-minimap" aria-hidden="true"><span>minimap</span></div>
+      <div className="hud-speedo" aria-hidden="true"><span>speedometer</span></div>
+    </>
+  );
+}
+
+/** The same game screen before a sticker is loaded. */
+export function EmptyStage({ busy }: { busy: boolean }) {
+  return (
+    <div className="placement">
+      <div className="screen screen--empty">
+        <Hud />
+        <p className="screen-note">{busy ? 'Getting your sticker ready…' : 'Your sticker shows up here. Then drag it where you want it in game.'}</p>
+      </div>
     </div>
   );
 }
