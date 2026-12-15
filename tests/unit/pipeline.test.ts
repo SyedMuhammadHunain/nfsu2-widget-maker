@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { decodeGif } from '../../src/lib/decode';
-import { buildWidget, fitToFrame } from '../../src/lib/pipeline';
+import { buildWidget, fitToFrame, fitToWork, processFrames } from '../../src/lib/pipeline';
 import { encodePng } from '../lib/png';
 
 const fx = (name: string) => new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)));
@@ -51,5 +51,22 @@ describe('packageWidget place', () => {
     expect(place.x).toBeLessThan(1);
     expect(place.y).toBe(0.5);
     expect(place.h).toBe(0.2);
+  });
+});
+
+describe('processFrames', () => {
+  const bytes = fx('white-bg.gif');
+  const source = decodeGif(bytes, { maxFrames: 40, map: fitToWork });
+  it('with the checkbox off, gives the same pixels as before', () => {
+    const out = processFrames(source, { transparent: false });
+    const plain = decodeGif(bytes, { maxFrames: 40, map: fitToFrame });
+    expect(out.map((f) => Array.from(f.image.data))).toEqual(plain.map((f) => Array.from(f.image.data)));
+  });
+  it('with the checkbox on, clears the white corners but keeps the disc', () => {
+    const out = processFrames(source, { transparent: true });
+    const a = (x: number, y: number) => out[0].image.data[(y * out[0].image.width + x) * 4 + 3];
+    expect(a(0, 0)).toBe(0);
+    expect(a(25, 16)).toBe(255);
+    expect(a(25, 30)).toBe(255); // enclosed white eye
   });
 });

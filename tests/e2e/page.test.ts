@@ -129,6 +129,42 @@ describe('sticker widget maker page', () => {
     expect(after.x).toBeCloseTo(before.x + 0.01, 3);
   });
 
+  it('makes a white background transparent when the checkbox is ticked', async () => {
+    await pick('white-bg.gif');
+    await waitFor(`/white-bg · 3 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);
+    const alpha = (x: number, y: number) => page.eval<number>(
+      `document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(${x}, ${y}, 1, 1).data[3]`);
+    expect(await alpha(0, 0)).toBe(255);
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(`document.querySelector('[data-testid="transparent"]').checked && !document.querySelector('[role="status"]')`);
+    await sleep(100);
+    expect(await alpha(0, 0)).toBe(0);
+    expect(await alpha(30, 30)).toBe(255);
+    const files = await downloadZip();
+    expect(Object.keys(files)).toContain('assets/sheet.png');
+  });
+
+  it('puts the background back when the checkbox is unticked', async () => {
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(`!document.querySelector('[data-testid="transparent"]').checked && !document.querySelector('[role="status"]')`);
+    await sleep(100);
+    expect(await page.eval<number>(
+      `document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(0, 0, 1, 1).data[3]`)).toBe(255);
+  });
+
+  it('keeps the checkbox choice for the next file', async () => {
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(`!document.querySelector('[role="status"]')`);
+    await pick('white-bg.gif');
+    await sleep(300);
+    await waitFor(`!!document.querySelector('[data-testid="preview"]') && !document.querySelector('[role="status"]')`);
+    await sleep(100);
+    expect(await page.eval<number>(
+      `document.querySelector('[data-testid="preview"]').getContext('2d').getImageData(0, 0, 1, 1).data[3]`)).toBe(0);
+    await page.eval(`document.querySelector('[data-testid="transparent"]').click()`);
+    await waitFor(`!document.querySelector('[role="status"]')`);
+  });
+
   it('thins a 75-frame GIF to 40 and keeps its total time', async () => {
     await pick('many.gif');
     await waitFor(`/many · 38 frames/.test(document.querySelector('[data-testid="meta"]')?.textContent || '')`);

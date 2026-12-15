@@ -6,7 +6,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md
 - [x] T4: Page MVP: drop → decode → preview → download zip
 - [x] ⏸ Checkpoint A: user installs a generated zip in game — works; two stickers overlap → T4b
 - [x] T4b: Placement + size on the website (drag on a mock game screen, size slider)
-- [ ] T5: "Make background transparent" checkbox (edge flood-fill)
+- [x] T5: "Make background transparent" checkbox (edge flood-fill)
 - [ ] T6: Single `.html` download
 - [ ] T7: E2E suite, error UX, footer, a11y
 - [ ] ⏸ Checkpoint B: user reviews page + in-game test

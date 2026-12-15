@@ -4,7 +4,7 @@ import { DropZone } from './components/DropZone';
 import { Placement } from './components/Placement';
 import { DownloadButtons } from './components/DownloadButtons';
 import { decodeFile } from './lib/decode';
-import { fitToFrame, packageWidget, prepareSticker, type PreparedSticker } from './lib/pipeline';
+import { fitToWork, packageWidget, prepareSticker, processFrames, type PreparedSticker } from './lib/pipeline';
 import { DEFAULT_PLACE, clampPlace, type Place } from './lib/placement';
 import { MAX_FRAMES } from './lib/sheet';
 import { encodePngInBrowser, nextPaint } from './lib/browser';
@@ -13,7 +13,7 @@ import type { Frame } from './lib/types';
 type State =
   | { kind: 'idle' }
   | { kind: 'busy'; filename: string }
-  | { kind: 'ready'; filename: string; frames: Frame[]; sticker: PreparedSticker }
+  | { kind: 'ready'; file: File; source: Frame[]; frames: Frame[]; sticker: PreparedSticker }
   | { kind: 'error'; message: string };
 
 export default function App() {
@@ -21,18 +21,36 @@ export default function App() {
   const [place, setPlace] = useState<Place>(DEFAULT_PLACE);
   const widget = useMemo(() => (state.kind === 'ready' ? packageWidget(state.sticker, place) : null), [state, place]);
 
+  const [transparent, setTransparent] = useState(false);
+
+  async function build(file: File, source: Frame[], removeBg: boolean) {
+    setState({ kind: 'busy', filename: file.name });
+    await nextPaint();
+    try {
+      const frames = processFrames(source, { transparent: removeBg });
+      const sourceBytes = new Uint8Array(await file.arrayBuffer());
+      const sticker = await prepareSticker({ frames, filename: file.name, sourceBytes, encodePng: encodePngInBrowser });
+      setPlace((p) => clampPlace(p, sticker.meta.frameW / sticker.meta.frameH));
+      setState({ kind: 'ready', file, source, frames, sticker });
+    } catch (e) {
+      setState({ kind: 'error', message: e instanceof Error ? e.message : 'Something went wrong reading that file.' });
+    }
+  }
+
   async function handleFile(file: File) {
     setState({ kind: 'busy', filename: file.name });
     await nextPaint();
     try {
-      const frames = await decodeFile(file, { maxFrames: MAX_FRAMES, map: fitToFrame });
-      const sourceBytes = new Uint8Array(await file.arrayBuffer());
-      const sticker = await prepareSticker({ frames, filename: file.name, sourceBytes, encodePng: encodePngInBrowser });
-      setPlace((p) => clampPlace(p, sticker.meta.frameW / sticker.meta.frameH));
-      setState({ kind: 'ready', filename: file.name, frames, sticker });
+      const source = await decodeFile(file, { maxFrames: MAX_FRAMES, map: fitToWork });
+      await build(file, source, transparent);
     } catch (e) {
       setState({ kind: 'error', message: e instanceof Error ? e.message : 'Something went wrong reading that file.' });
     }
+  }
+
+  function toggleTransparent(on: boolean) {
+    setTransparent(on);
+    if (state.kind === 'ready') void build(state.file, state.source, on);
   }
 
   return (
@@ -44,8 +62,15 @@ export default function App() {
         <DropZone onFile={handleFile} compact={state.kind === 'ready'} />
 
         <label className="check">
-          <input type="checkbox" disabled data-testid="transparent" />
-          Make background transparent <span className="soon">(coming next)</span>
+          <input
+            type="checkbox"
+            data-testid="transparent"
+            checked={transparent}
+            disabled={state.kind === 'busy'}
+            onChange={(e) => toggleTransparent(e.target.checked)}
+          />
+          Make background transparent
+          <span className="soon">removes the plain colour around the edges</span>
         </label>
 
         {state.kind === 'busy' && <p className="status" role="status">Working on {state.filename}…</p>}

@@ -1,3 +1,4 @@
+import { removeBackground } from './background';
 import { makeWidgetId, slugify } from './ids';
 import { DEFAULT_PLACE, clampPlace, type Place } from './placement';
 import { composeSheet, FRAME_MAX_H, FRAME_MAX_W, scaleImage, thinFrames } from './sheet';
@@ -8,6 +9,21 @@ import { checkLimits, makeWidgetFiles, makeZip, LIMITS, type FileMap, type Sprit
 export function fitToFrame(img: RGBAImage): RGBAImage {
   const s = Math.min(1, FRAME_MAX_H / img.height, FRAME_MAX_W / img.width);
   return scaleImage(img, Math.max(1, Math.round(img.width * s)), Math.max(1, Math.round(img.height * s)));
+}
+
+/**
+ * Working size kept in memory for re-processing (2x the final frame box), so the
+ * background is removed on sharp pixels before the final downscale.
+ */
+export function fitToWork(img: RGBAImage): RGBAImage {
+  const s = Math.min(1, (FRAME_MAX_H * 2) / img.height, (FRAME_MAX_W * 2) / img.width);
+  return scaleImage(img, Math.max(1, Math.round(img.width * s)), Math.max(1, Math.round(img.height * s)));
+}
+
+/** Apply the page options to the working frames and scale to the final frame size. */
+export function processFrames(source: Frame[], o: { transparent: boolean }): Frame[] {
+  const frames = o.transparent ? removeBackground(source) : source;
+  return frames.map((f) => ({ ...f, image: fitToFrame(f.image) }));
 }
 
 /** Display name from a filename: "Happy Chibi Sticker.gif" → "Happy Chibi Sticker". */
